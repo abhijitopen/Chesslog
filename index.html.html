@@ -1,0 +1,3370 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Chess Training Log — Grandmaster Accountability Lab</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- chess.js for exact PGN replay and FEN generation for Pure Diagram Mode -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/chess.js/0.10.3/chess.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: { sans: ['Inter', 'system-ui', 'sans-serif'] },
+          colors: {
+            navy: {
+              50: '#f0f4f8',
+              100: '#d9e2ec',
+              200: '#bcccdc',
+              700: '#243b53',
+              800: '#1a2a44',
+              900: '#101d33'
+            },
+            gold: {
+              100: '#fcf6e3',
+              200: '#f5e4b3',
+              400: '#d9b648',
+              500: '#c9a227',
+              600: '#b08b1b'
+            }
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    body {
+      font-family: 'Inter', system-ui, sans-serif;
+      background-color: #f4f6fa;
+      color: #1a2a44;
+    }
+    .entry-card {
+      border-left-width: 4px;
+      transition: transform 0.15s ease, box-shadow 0.15s ease;
+    }
+    .entry-card:hover {
+      box-shadow: 0 4px 12px rgba(26, 42, 68, 0.08);
+    }
+    .pill-active {
+      background-color: #1a2a44;
+      color: #ffffff;
+      border-color: #1a2a44;
+    }
+    .pill-inactive {
+      background-color: #ffffff;
+      color: #334e68;
+      border-color: #cbd5e1;
+    }
+    .pill-inactive:hover {
+      background-color: #f8fafc;
+      border-color: #94a3b8;
+    }
+    @keyframes pulseSoft {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.55; }
+    }
+    .animate-pulse-soft {
+      animation: pulseSoft 1.5s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+    }
+    .chess-piece-white-bg {
+      fill: #ffffff;
+      stroke: #ffffff;
+      stroke-width: 1.6;
+      paint-order: stroke;
+    }
+    .chess-piece-white-fg {
+      fill: #000000;
+    }
+    .chess-piece-black {
+      fill: #000000;
+      stroke: #ffffff;
+      stroke-width: 1.3;
+      paint-order: stroke;
+    }
+  </style>
+</head>
+<body class="min-h-screen pb-16">
+
+  <!-- Top Header: Brand, Streak, Rest Shields, Config & 120-Min Goal Bar -->
+  <header class="bg-navy-800 text-white shadow-md">
+    <div class="max-w-4xl mx-auto px-4 py-4">
+      <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+        <div>
+          <div class="flex items-center gap-2">
+            <span class="text-gold-400 text-xl" aria-hidden="true">♔</span>
+            <h1 class="text-lg sm:text-xl font-extrabold tracking-tight">Chess Training Log</h1>
+            <span class="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-gold-500/20 text-gold-400 border border-gold-400/30">GM Lab</span>
+          </div>
+          <p class="text-xs text-slate-300 mt-0.5">Structured curriculum • Pre-game ritual • Over-the-board guided analysis</p>
+        </div>
+
+        <!-- Streak, Shield & Config Controls -->
+        <div class="flex flex-wrap items-center gap-2">
+          <div class="inline-flex items-center gap-1.5 bg-navy-900/80 border border-gold-500/40 px-2.5 py-1.5 rounded-xl text-xs font-semibold">
+            <span>🔥</span>
+            <span id="streakCountText">0-Day Streak</span>
+          </div>
+          <div class="inline-flex items-center gap-1.5 bg-navy-900/80 border border-emerald-400/40 px-2.5 py-1.5 rounded-xl text-xs font-semibold" title="Earn +1 Rest Day Shield every 6 consecutive training days">
+            <span>🛡️</span>
+            <span id="shieldCountText">0 Shields</span>
+            <span id="shieldProgressText" class="text-[10px] text-slate-300 font-normal">(0/6)</span>
+          </div>
+          <button type="button" onclick="toggleConfigPanel()" class="inline-flex items-center gap-1.5 bg-white/10 hover:bg-white/20 text-white px-3 py-1.5 rounded-xl text-xs font-semibold transition">
+            <span>⚙️</span>
+            <span>Configure & Sheet</span>
+            <span id="sheetStatusDot" class="w-2 h-2 rounded-full bg-amber-400"></span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Daily 120-Minute Goal Bar -->
+      <div class="mt-4 bg-navy-900/70 rounded-xl p-3 border border-white/10">
+        <div class="flex items-center justify-between text-xs mb-1.5">
+          <span class="font-semibold text-slate-200 flex items-center gap-1.5">
+            <span>Daily 120-Min Goal</span>
+            <span id="goalBarStateTag" class="hidden text-[10px] px-1.5 py-0.5 rounded-md font-bold"></span>
+          </span>
+          <span id="goalBarText" class="font-bold text-gold-400">0.0 / 120 min (0%)</span>
+        </div>
+        <div class="w-full h-2.5 bg-slate-700/80 rounded-full overflow-hidden">
+          <div id="goalBarFill" class="h-full bg-gold-500 rounded-full transition-all duration-300" style="width: 0%;"></div>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <main class="max-w-4xl mx-auto px-4 mt-4 space-y-4">
+
+    <!-- Collapsible Configuration & Google Apps Script Setup Bar -->
+    <section id="configPanel" class="hidden bg-white rounded-2xl shadow-sm border border-slate-200 p-4 space-y-4">
+      <div class="flex items-center justify-between">
+        <h2 class="text-sm font-extrabold text-navy-800">Connection, Profile & Google Sheet Setup</h2>
+        <button type="button" onclick="toggleConfigPanel()" class="text-xs text-slate-500 hover:text-navy-800 font-semibold">Close ✕</button>
+      </div>
+
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <div class="sm:col-span-2">
+          <label class="block text-xs font-semibold text-navy-800 mb-1">Google Apps Script Web App URL</label>
+          <input type="url" id="configSheetUrl" placeholder="https://script.google.com/macros/s/.../exec" class="w-full px-3 py-2 text-xs border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-navy-800" />
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-navy-800 mb-1">Lichess Username</label>
+          <input type="text" id="configLichessUser" placeholder="Abhi1990" class="w-full px-3 py-2 text-xs border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-navy-800" />
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-navy-800 mb-1">Gemini API Key <span class="font-normal text-slate-400">(for standalone local use)</span></label>
+          <input type="password" id="configGeminiKey" placeholder="Optional — Canvas auto-provides in preview" class="w-full px-3 py-2 text-xs border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-navy-800" />
+        </div>
+      </div>
+
+      <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-100">
+        <div id="configSaveMsg" class="text-xs text-emerald-700 font-semibold min-h-[16px]"></div>
+        <div class="flex flex-wrap items-center gap-2">
+          <button type="button" onclick="pullHistoryFromSheet()" class="px-3 py-2 text-xs font-semibold bg-navy-50 text-navy-800 hover:bg-navy-100 rounded-xl transition">
+            ☁ Pull Repeat Mistakes & Rules
+          </button>
+          <button type="button" id="syncPendingBtn" onclick="syncPendingEntries()" class="hidden px-3 py-2 text-xs font-semibold bg-amber-100 text-amber-800 hover:bg-amber-200 rounded-xl transition">
+            Sync Pending (<span id="pendingCount">0</span>)
+          </button>
+          <button type="button" onclick="saveConfig()" class="px-4 py-2 text-xs font-bold bg-navy-800 hover:bg-navy-700 text-white rounded-xl transition">
+            Save Settings
+          </button>
+        </div>
+      </div>
+
+      <!-- 60-Second Google Sheet Bridge Generator -->
+      <div class="bg-navy-50 rounded-xl p-3.5 border border-navy-100 space-y-2">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h3 class="text-xs font-extrabold text-navy-800">📊 60-Second Live Google Sheet Bridge (Creates Sheet + Dashboard Automatically)</h3>
+            <p class="text-[11px] text-slate-600 mt-0.5">1. Open <strong>sheets.new</strong> → Extensions → Apps Script. 2. Paste script below & click <strong>Run (setupSheets)</strong> once. 3. Deploy → New deployment → Web app (Execute as: <em>Me</em>, Access: <em>Anyone</em>) → Paste URL above.</p>
+          </div>
+          <button type="button" onclick="copyAppsScript()" class="px-3.5 py-2 bg-gold-500 hover:bg-gold-600 text-white text-xs font-bold rounded-xl transition">
+            📋 Copy Apps Script
+          </button>
+        </div>
+        <div id="scriptCopyMsg" class="text-[11px] font-bold text-emerald-700 hidden">Apps Script copied to clipboard ✓</div>
+      </div>
+    </section>
+
+    <!-- Live Lichess Profile Card + Session Mindset Quote Banner -->
+    <section class="grid grid-cols-1 md:grid-cols-12 gap-3">
+      <div class="md:col-span-5 bg-white rounded-2xl shadow-sm border border-slate-200 p-4 flex flex-col justify-between">
+        <div class="flex items-center justify-between mb-2">
+          <div class="flex items-center gap-2">
+            <span class="w-2.5 h-2.5 rounded-full bg-emerald-500" id="lichessLiveDot"></span>
+            <span class="text-xs font-bold text-navy-800 uppercase tracking-wide">Lichess: <span id="lichessUserLabel">Abhi1990</span></span>
+          </div>
+          <button type="button" onclick="fetchLichessStats(true)" class="text-[11px] font-semibold text-navy-700 hover:text-gold-600 transition">
+            ↻ Refresh
+          </button>
+        </div>
+        <div class="grid grid-cols-2 gap-2 my-1">
+          <div class="bg-navy-50 rounded-xl p-2.5 text-center">
+            <div class="text-[11px] text-slate-500 font-medium">Rapid Rating</div>
+            <div id="lichessRatingDisplay" class="text-xl font-extrabold text-navy-800 mt-0.5">—</div>
+          </div>
+          <div class="bg-navy-50 rounded-xl p-2.5 text-center">
+            <div class="text-[11px] text-slate-500 font-medium">Total Games</div>
+            <div id="lichessGamesDisplay" class="text-xl font-extrabold text-navy-800 mt-0.5">—</div>
+          </div>
+        </div>
+        <div id="lichessStatusText" class="text-[11px] text-slate-500 mt-1.5">Fetching live stats...</div>
+      </div>
+
+      <!-- Quote Banner (No Refresh Button — Auto-Rotates on Load & Start Session) -->
+      <div class="md:col-span-7 bg-gradient-to-br from-navy-800 to-navy-900 text-white rounded-2xl shadow-sm p-4 flex flex-col justify-between border border-gold-500/30">
+        <div class="flex items-center gap-2 text-gold-400 text-[11px] font-bold uppercase tracking-wider mb-1">
+          <span>♛</span>
+          <span>Session Mindset</span>
+        </div>
+        <blockquote id="quoteText" class="text-sm font-medium leading-relaxed text-slate-100 italic">
+          "Play the opening like a book, the middlegame like a magician, and the endgame like a machine."
+        </blockquote>
+        <div id="quoteAuthor" class="text-xs text-gold-400 font-semibold mt-2 text-right">— Rudolf Spielmann</div>
+      </div>
+    </section>
+
+    <!-- STEP 1: PRE-TIMER SESSION CATEGORY, PRE-GAME GOLDEN RULES & PERSISTENT DUAL TIMER -->
+    <section class="bg-white rounded-2xl shadow-sm border border-slate-200 p-4 sm:p-5 space-y-4">
+      <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+        <div>
+          <div class="flex items-center gap-2">
+            <h2 class="text-sm font-extrabold text-navy-800">1. Choose Session & Live Timer</h2>
+            <span id="timerStateBadge" class="text-[11px] font-bold px-2 py-0.5 rounded-full bg-slate-100 text-slate-600">Idle</span>
+          </div>
+          <p class="text-[11px] text-slate-500 mt-0.5">Select your session category first. Active time builds your goal; pauses penalize immediately.</p>
+        </div>
+
+        <div class="flex items-center gap-3">
+          <div class="bg-emerald-50 border border-emerald-200 rounded-xl px-3 py-1.5 text-center min-w-[92px]">
+            <div class="text-[10px] font-bold uppercase text-emerald-700">Active</div>
+            <div id="activeTimerDisplay" class="text-lg font-extrabold text-emerald-900 tabular-nums">00:00</div>
+          </div>
+          <div class="bg-rose-50 border border-rose-200 rounded-xl px-3 py-1.5 text-center min-w-[92px]">
+            <div class="text-[10px] font-bold uppercase text-rose-700">Paused</div>
+            <div id="pausedTimerDisplay" class="text-lg font-extrabold text-rose-800 tabular-nums">00:00</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Mandatory Pre-Timer Category Selector -->
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 bg-slate-50 p-3 rounded-xl border border-slate-200/80">
+        <div>
+          <label for="sessionCategory" class="block text-xs font-bold text-navy-800 mb-1">Session Category <span class="text-rose-600">*</span></label>
+          <select id="sessionCategory" onchange="onSessionCategoryChange()" class="w-full px-3 py-2 text-sm font-semibold border border-slate-300 rounded-xl bg-white focus:outline-none focus:ring-2 focus:ring-navy-800">
+            <option value="Core study">Core study</option>
+            <option value="Tactics">Tactics</option>
+            <option value="Opening">Opening</option>
+            <option value="Endgame">Endgame</option>
+            <option value="Strategy">Strategy</option>
+            <option value="Annotated games">Annotated games</option>
+            <option value="Live Game + Analysis">Live Game + Analysis (Locked Protocol)</option>
+            <option value="Missed Problems">Missed Problems (Spaced Repetition)</option>
+          </select>
+        </div>
+        <div>
+          <label for="logDate" class="block text-xs font-bold text-navy-800 mb-1">Training Date</label>
+          <input type="date" id="logDate" required class="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl bg-white focus:outline-none focus:ring-2 focus:ring-navy-800" />
+        </div>
+      </div>
+
+      <!-- PRE-GAME GOLDEN RULES STRIP (Shown ONLY for Live Game + Analysis before Start) -->
+      <div id="goldenRulesBox" class="hidden bg-gold-100/70 border border-gold-400/60 rounded-2xl p-4 space-y-2.5">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h3 class="text-xs font-extrabold text-navy-800 uppercase tracking-wide">📜 Coach's Pre-Game Golden Rules (Tick Before Starting)</h3>
+            <p class="text-[11px] text-slate-700 mt-0.5">Read slowly and tick every reminder. Your checklist timestamp is verified against your Lichess game start time.</p>
+          </div>
+          <span id="goldenRulesTimeBadge" class="hidden text-[10px] font-bold px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-800 border border-emerald-300"></span>
+        </div>
+        <div id="goldenRulesList" class="space-y-2"></div>
+      </div>
+
+      <!-- 4-STEP COMPLETION LOCK GATE (Shown ONLY while Live Game + Analysis is Active/Paused) -->
+      <div id="liveGameLockGate" class="hidden bg-navy-50 border border-navy-200 rounded-2xl p-3.5 space-y-2">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-extrabold text-navy-800">🔒 Live Game + Analysis Completion Gate</span>
+          <span id="lockGateProgressText" class="text-[11px] font-bold text-navy-700">0 / 4 Complete</span>
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-1.5 text-xs">
+          <div id="gateStep1" class="flex items-center gap-2 px-2.5 py-1.5 rounded-lg bg-white border border-slate-200 text-slate-600">
+            <span>☐</span><span>1. Fresh Lichess game (after checklist) or OTB PGN</span>
+          </div>
+          <div id="gateStep2" class="flex items-center gap-2 px-2.5 py-1.5 rounded-lg bg-white border border-slate-200 text-slate-600">
+            <span>☐</span><span>2. Pre-analyzed on Lichess (Stockfish evals)</span>
+          </div>
+          <div id="gateStep3" class="flex items-center gap-2 px-2.5 py-1.5 rounded-lg bg-white border border-slate-200 text-slate-600">
+            <span>☐</span><span>3. Webpage Grandmaster report generated</span>
+          </div>
+          <div id="gateStep4" class="flex items-center gap-2 px-2.5 py-1.5 rounded-lg bg-white border border-slate-200 text-slate-600">
+            <span>☐</span><span>4. All Checkpoints & Thinking MCQs finished</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Timer Action Buttons -->
+      <div class="flex flex-wrap items-center gap-2 pt-2 border-t border-slate-100">
+        <button type="button" id="btnStartTimer" onclick="startTimer()" class="flex-1 sm:flex-none px-5 py-2.5 bg-navy-800 hover:bg-navy-700 text-white text-xs font-bold rounded-xl transition">
+          ▶ Start Session
+        </button>
+        <button type="button" id="btnPauseTimer" onclick="togglePauseTimer()" class="hidden flex-1 sm:flex-none px-4 py-2.5 bg-amber-500 hover:bg-amber-600 text-white text-xs font-bold rounded-xl transition">
+          ⏸ Pause
+        </button>
+        <button type="button" id="btnEndTimer" onclick="endTimer()" class="hidden flex-1 sm:flex-none px-4 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold rounded-xl transition">
+          ⏹ End & Fill Time
+        </button>
+
+        <!-- Abort Escape Hatch (2-click inline confirm, 0 credit) -->
+        <div id="abortControls" class="hidden flex items-center gap-1.5">
+          <button type="button" id="btnAbortInitial" onclick="showAbortConfirm()" class="px-3 py-2.5 bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs font-bold rounded-xl transition">
+            ✕ Abort (0 Credit)
+          </button>
+          <div id="abortConfirmGroup" class="hidden flex items-center gap-1.5 bg-rose-50 border border-rose-300 px-2.5 py-1.5 rounded-xl">
+            <span class="text-[11px] font-bold text-rose-800">Discard session?</span>
+            <button type="button" onclick="confirmAbortSession()" class="px-2.5 py-1 bg-rose-600 text-white text-[11px] font-bold rounded-lg">Yes, Abort</button>
+            <button type="button" onclick="hideAbortConfirm()" class="px-2 py-1 text-slate-600 text-[11px] font-semibold">Cancel</button>
+          </div>
+        </div>
+
+        <button type="button" id="btnResetTimer" onclick="resetTimer()" class="px-3 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold rounded-xl transition">
+          ↺ Reset
+        </button>
+        <span id="timerLockHint" class="text-[11px] font-semibold text-amber-700"></span>
+      </div>
+    </section>
+
+    <!-- CONDITIONAL STUDIO A: LIVE GAME + ANALYSIS GUIDED COACHING LAB -->
+    <section id="liveGamePanel" class="hidden bg-white rounded-2xl shadow-sm border-2 border-navy-800/15 p-4 sm:p-5 space-y-4">
+      <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 pb-3 border-b border-slate-100">
+        <div>
+          <h2 class="text-base font-extrabold text-navy-800 flex items-center gap-2">
+            <span>♟️</span>
+            <span>Over-the-Board Grandmaster Analysis Studio</span>
+          </h2>
+          <p class="text-[11px] text-slate-600 mt-0.5">Play your game on Lichess → click "Request a computer analysis" on Lichess → write your Gut Check → Fetch & Analyze below.</p>
+        </div>
+        <div class="inline-flex rounded-xl overflow-hidden border border-slate-300 bg-white self-start">
+          <button type="button" id="resWin" onclick="setGameResult('Win')" class="px-3 py-1.5 text-xs font-bold text-slate-600 hover:bg-emerald-50 transition">Win</button>
+          <button type="button" id="resDraw" onclick="setGameResult('Draw')" class="px-3 py-1.5 text-xs font-bold text-slate-600 border-x border-slate-300 hover:bg-slate-100 transition">Draw</button>
+          <button type="button" id="resLoss" onclick="setGameResult('Loss')" class="px-3 py-1.5 text-xs font-bold text-slate-600 hover:bg-rose-50 transition">Loss</button>
+        </div>
+      </div>
+
+      <!-- ChessDotes Step 1: 1-Line Gut Check -->
+      <div class="bg-navy-50 rounded-xl p-3 border border-navy-100">
+        <label for="gutCheckInput" class="block text-xs font-bold text-navy-800 mb-1">
+          💭 1-Line Gut Check <span class="font-normal text-slate-500">(optional — before the Coach speaks, where do YOU think the game turned?)</span>
+        </label>
+        <input type="text" id="gutCheckInput" placeholder="e.g., I think trading knights on move 16 opened files for my opponent..." class="w-full px-3 py-2 text-xs bg-white border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-navy-800" />
+      </div>
+
+      <!-- Fetch & Manual OTB PGN Controls -->
+      <div class="flex flex-wrap items-center gap-2">
+        <button type="button" id="btnFetchAnalyze" onclick="fetchAndAnalyzeLatestGame()" class="px-4 py-2.5 bg-navy-800 hover:bg-navy-700 text-white text-xs font-bold rounded-xl transition flex items-center gap-1.5">
+          <span>⚡</span>
+          <span>Fetch & Analyze Latest Lichess Game</span>
+        </button>
+        <button type="button" onclick="toggleManualPgnBox()" class="px-3.5 py-2.5 bg-white hover:bg-slate-100 text-navy-800 border border-slate-300 text-xs font-semibold rounded-xl transition">
+          📋 Paste OTB / Manual PGN
+        </button>
+        <span id="analyzerStatus" class="text-xs font-semibold text-navy-700"></span>
+      </div>
+
+      <!-- Lichess Pre-Analysis / Fresh Game Action Alert -->
+      <div id="lichessGateAlert" class="hidden bg-amber-50 border border-amber-300 rounded-xl p-3.5 text-xs text-amber-950 space-y-2"></div>
+
+      <!-- Manual OTB PGN Box -->
+      <div id="manualPgnBox" class="hidden space-y-2 bg-slate-50 p-3 rounded-xl border border-slate-200">
+        <label class="block text-xs font-bold text-navy-800">Paste OTB Club Game or Pre-Analyzed PGN</label>
+        <textarea id="manualPgnInput" rows="3" placeholder="Paste full PGN here..." class="w-full px-3 py-2 text-xs font-mono bg-white border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-navy-800"></textarea>
+        <button type="button" onclick="analyzeManualPgn()" class="px-4 py-2 bg-gold-500 hover:bg-gold-600 text-white text-xs font-bold rounded-xl transition">
+          Run Grandmaster Walkthrough on PGN
+        </button>
+      </div>
+
+      <!-- Fetched Game Meta Header -->
+      <div id="fetchedGameMeta" class="hidden bg-navy-900 text-white rounded-xl p-3 text-xs flex flex-wrap items-center justify-between gap-2"></div>
+
+      <!-- GUIDED OVER-THE-BOARD WALKTHROUGH (Chunked Moves + Embedded Critical Checkpoints) -->
+      <div id="walkthroughWrapper" class="hidden space-y-4">
+        <div class="bg-gold-100/80 border border-gold-400/50 rounded-xl p-3 flex items-start gap-2.5">
+          <span class="text-lg">♟️</span>
+          <div class="text-xs text-navy-800">
+            <strong>Over-the-Board Study Instructions:</strong> Set up your physical chessboard. Play through each chunk of moves slowly, pausing at every <strong>Critical Checkpoint</strong> to study the Pure Diagram and write your human reasoning in your own words before submitting.
+          </div>
+        </div>
+
+        <!-- Live Progress Summary inside Analysis -->
+        <div class="grid grid-cols-2 gap-2">
+          <div class="bg-slate-50 border border-slate-200 rounded-xl p-2.5 flex items-center justify-between">
+            <span class="text-xs font-bold text-navy-800">Critical Checkpoints</span>
+            <span id="checkpointScoreBadge" class="text-xs font-extrabold text-gold-600">0 / 0 graded</span>
+          </div>
+          <div class="bg-slate-50 border border-slate-200 rounded-xl p-2.5 flex items-center justify-between">
+            <span class="text-xs font-bold text-navy-800">Thinking Workout MCQs</span>
+            <span id="mcqProgressBadge" class="text-xs font-extrabold text-navy-800">0 / 0 answered</span>
+          </div>
+        </div>
+
+        <!-- Chunked Move Walkthrough & Embedded Checkpoints Container -->
+        <div id="walkthroughContainer" class="space-y-4"></div>
+
+        <!-- LAYER B: THINKING-PROCESS WORKOUT (UP TO 10 PURE-DIAGRAM MCQs) -->
+        <div id="thinkingWorkoutWrapper" class="hidden pt-4 border-t-2 border-navy-100 space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h3 class="text-sm font-extrabold text-navy-800 flex items-center gap-1.5">
+                <span>🧠</span>
+                <span>Thinking-Process Workout (Pure Diagram MCQs)</span>
+              </h3>
+              <p class="text-[11px] text-slate-600">Click the best answer for each position to build calculation, planning, and clock judgment. <em>(Pure skill-building — not added to Missed Problems DB.)</em></p>
+            </div>
+            <span id="workoutCountPill" class="text-xs font-bold px-2.5 py-1 rounded-full bg-navy-100 text-navy-800">0 Questions</span>
+          </div>
+          <div id="thinkingWorkoutList" class="space-y-4"></div>
+        </div>
+
+        <!-- New Plain-English Golden Rule Generated from This Game -->
+        <div id="generatedGoldenRuleBox" class="hidden bg-emerald-50 border border-emerald-300 rounded-xl p-3.5 text-xs text-emerald-950"></div>
+      </div>
+    </section>
+
+    <!-- CONDITIONAL STUDIO B: MISSED PROBLEMS SPACED-REPETITION DRILL (WORKBOOKS + SAVED GAME DIAGRAMS) -->
+    <section id="missedDrillPanel" class="hidden bg-amber-50 border border-amber-200 rounded-2xl p-4 sm:p-5 space-y-3">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <h2 class="text-sm font-extrabold text-amber-950 uppercase tracking-wide">🎯 Missed Problems Drill (3-Date Mastery)</h2>
+          <p class="text-[11px] text-amber-800">Showing up to 5 randomized active mistakes (workbook problems & your past game positions in spoiler-free Pure Diagram Mode).</p>
+        </div>
+        <span id="missedDbCountBadge" class="text-xs font-bold bg-amber-200 text-amber-950 px-3 py-1 rounded-full">0 active</span>
+      </div>
+      <div id="missedDrillList" class="space-y-3"></div>
+    </section>
+
+    <!-- STEP 2: QUICK-LOG TRAINING FORM (30-SECOND FAST LANE) -->
+    <section class="bg-white rounded-2xl shadow-sm border border-slate-200 p-4 sm:p-5">
+      <div class="flex items-center justify-between mb-3">
+        <div>
+          <h2 id="formTitle" class="text-base font-extrabold text-navy-800">2. Log Session Details</h2>
+          <p class="text-[11px] text-slate-500">30-Second Fast Lane: essentials only; book pages & notes remain optional.</p>
+        </div>
+        <button type="button" id="cancelEditBtn" onclick="cancelEditMode()" class="hidden px-3 py-1.5 text-xs font-bold bg-rose-100 text-rose-700 hover:bg-rose-200 rounded-xl transition">
+          Cancel Edit
+        </button>
+      </div>
+
+      <form id="trainingForm" onsubmit="handleFormSubmit(event)" class="space-y-4">
+        <!-- Row 1: Session Type & Material Source -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div id="sessionTypeWrapper">
+            <label class="block text-xs font-bold text-navy-800 mb-1">Session Type</label>
+            <div class="grid grid-cols-3 gap-1.5">
+              <button type="button" id="typeKnowledge" onclick="setSessionType('Knowledge-based')" class="pill-inactive py-2 px-2 text-xs font-bold rounded-xl border transition">Knowledge</button>
+              <button type="button" id="typePractice" onclick="setSessionType('Practice-based')" class="pill-active py-2 px-2 text-xs font-bold rounded-xl border transition">Practice</button>
+              <button type="button" id="typeBoth" onclick="setSessionType('Both')" class="pill-inactive py-2 px-2 text-xs font-bold rounded-xl border transition">Both</button>
+            </div>
+          </div>
+          <div id="materialSourceWrapper">
+            <label for="materialSource" class="block text-xs font-bold text-navy-800 mb-1">Material Source <span class="font-normal text-slate-400">(Score Weight)</span></label>
+            <select id="materialSource" onchange="updateLiveScorePreview()" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl bg-white focus:outline-none focus:ring-2 focus:ring-navy-800">
+              <option value="Curriculum Book">Curriculum Book (+20 pts)</option>
+              <option value="Chess App">Chess App — Riddle / Tempo (0–10 pts)</option>
+              <option value="Chess Videos">Chess Videos — Chessable (+10 if Knowledge)</option>
+              <option value="Other">Other / General (0 pts)</option>
+            </select>
+          </div>
+        </div>
+
+        <!-- Row 2: Book / Material & Focus % -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div id="bookMaterialWrapper">
+            <label for="bookMaterial" class="block text-xs font-bold text-navy-800 mb-1">Book / Material</label>
+            <input type="text" id="bookMaterial" list="materialHistoryList" placeholder="Type book or material name..." class="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-navy-800" />
+            <datalist id="materialHistoryList"></datalist>
+          </div>
+          <div id="focusLevelWrapper">
+            <label for="focusLevel" class="block text-xs font-bold text-navy-800 mb-1">Self-Declared Focus Level</label>
+            <select id="focusLevel" onchange="updateLiveScorePreview()" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl bg-white focus:outline-none focus:ring-2 focus:ring-navy-800">
+              <option value="100">100% — Nothing but the board</option>
+              <option value="90" selected>90% — Almost focused to finish in one go</option>
+              <option value="80">80% — Mostly focused, small disturbances midway</option>
+              <option value="70">70% — Somewhat distracted or disturbed</option>
+              <option value="50">50% — Halfway distracted or sleepy</option>
+            </select>
+          </div>
+        </div>
+
+        <!-- Row 3: Active Time & Paused Time -->
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label for="activeMinutes" class="block text-xs font-bold text-navy-800 mb-1">Active Time (min)</label>
+            <input type="number" id="activeMinutes" min="0" step="0.5" placeholder="e.g. 45" oninput="updateLiveScorePreview()" required class="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-navy-800" />
+          </div>
+          <div>
+            <label for="pausedMinutes" class="block text-xs font-bold text-rose-700 mb-1">Paused / Distracted (min)</label>
+            <input type="number" id="pausedMinutes" min="0" step="0.5" value="0" placeholder="0" oninput="updateLiveScorePreview()" class="w-full px-3 py-2 text-sm border border-rose-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-rose-500" />
+          </div>
+        </div>
+
+        <!-- Row 4: Book Progress (Optional) -->
+        <div id="bookProgressWrapper" class="bg-slate-50 rounded-xl p-3 border border-slate-200/80">
+          <div class="flex items-center justify-between mb-1.5">
+            <span class="text-xs font-bold text-navy-800">Book Progress <span class="font-normal text-slate-400">(optional)</span></span>
+            <span id="bookProgressText" class="text-xs font-bold text-gold-600">—</span>
+          </div>
+          <div class="grid grid-cols-2 gap-3">
+            <input type="number" id="currentPage" min="0" placeholder="Current Page No." oninput="updateBookProgress()" class="w-full px-3 py-1.5 text-xs bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-navy-800" />
+            <input type="number" id="totalPages" min="1" placeholder="Total Pages in Book" oninput="updateBookProgress()" class="w-full px-3 py-1.5 text-xs bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-navy-800" />
+          </div>
+          <div class="w-full h-1.5 bg-slate-200 rounded-full overflow-hidden mt-2">
+            <div id="bookProgressBar" class="h-full bg-gold-500 rounded-full transition-all duration-300" style="width: 0%;"></div>
+          </div>
+        </div>
+
+        <!-- Row 5: Accuracy Calculator -->
+        <div class="bg-slate-50 rounded-xl p-3 border border-slate-200/80">
+          <div class="flex items-center justify-between mb-1.5">
+            <span class="text-xs font-bold text-navy-800">Accuracy Calculator</span>
+            <span id="accuracyDisplayBadge" class="text-xs font-extrabold text-navy-800 bg-white px-2 py-0.5 rounded-lg border border-slate-200">—</span>
+          </div>
+          <div id="fixedAccuracyNotice" class="hidden text-[11px] text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-2.5 py-1.5 mb-2">
+            Scoring rule active: Accuracy is fixed at <strong>50%</strong> for this category / Knowledge-based session.
+          </div>
+          <div id="checkpointAccuracyNotice" class="hidden text-[11px] text-emerald-800 bg-emerald-50 border border-emerald-200 rounded-lg px-2.5 py-1.5 mb-2">
+            Live Game + Analysis rule active: Your <strong>Critical Checkpoint Score</strong> automatically sets your Accuracy %.
+          </div>
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label for="correctProblems" class="block text-[11px] font-semibold text-slate-600 mb-0.5">Correctly Solved</label>
+              <input type="number" id="correctProblems" min="0" placeholder="e.g. 11" oninput="onAccuracyInputsChange()" class="w-full px-3 py-1.5 text-xs bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-navy-800" />
+            </div>
+            <div>
+              <label for="totalProblems" class="block text-[11px] font-semibold text-slate-600 mb-0.5">Total Problems</label>
+              <input type="number" id="totalProblems" min="0" placeholder="e.g. 12" oninput="onAccuracyInputsChange()" class="w-full px-3 py-1.5 text-xs bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-navy-800" />
+            </div>
+          </div>
+
+          <!-- Mandatory Missed Problem Logger (Auto-appears when Practice/Both & Accuracy < 100%) -->
+          <div id="missedInputsWrapper" class="hidden mt-3 pt-3 border-t border-rose-200">
+            <div class="flex items-center justify-between mb-2">
+              <span class="text-xs font-extrabold text-rose-700">⚠️ Mandatory: Log Missed Problem Numbers</span>
+              <span id="missedCountLabel" class="text-[11px] font-bold text-rose-600"></span>
+            </div>
+            <div id="missedInputsList" class="space-y-2"></div>
+          </div>
+        </div>
+
+        <!-- Row 6: Optional Notes -->
+        <div>
+          <label for="sessionNotes" class="block text-xs font-bold text-navy-800 mb-1">Notes <span class="font-normal text-slate-400">(optional — sticky motif, takeaway, or mood)</span></label>
+          <textarea id="sessionNotes" rows="2" placeholder="e.g., Saw 2-move forks faster today; stopped after 1 loss per rule." class="w-full px-3 py-2 text-xs border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-navy-800"></textarea>
+        </div>
+
+        <!-- Live Score Preview & Submit Button -->
+        <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 pt-2 border-t border-slate-100">
+          <div class="flex items-center gap-2.5">
+            <div id="liveScorePill" class="px-3 py-1.5 rounded-xl bg-navy-800 text-gold-400 text-sm font-extrabold tabular-nums">
+              0 / 100
+            </div>
+            <div id="liveScoreBreakdown" class="text-[11px] text-slate-600 leading-tight">
+              Enter active time to preview session score
+            </div>
+          </div>
+          <button type="submit" id="submitBtn" class="w-full sm:w-auto px-6 py-2.5 bg-gold-500 hover:bg-gold-600 text-white text-sm font-extrabold rounded-xl shadow-sm transition">
+            + Log Session
+          </button>
+        </div>
+
+        <div id="formStatus" class="text-xs font-semibold min-h-[16px]"></div>
+      </form>
+    </section>
+
+    <!-- STEP 3: TODAY'S SESSION LOG -->
+    <section class="bg-white rounded-2xl shadow-sm border border-slate-200 p-4 sm:p-5">
+      <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+        <div>
+          <h2 class="text-sm font-extrabold text-navy-800">Today's Session Log</h2>
+          <p class="text-[11px] text-slate-500">Tap any score pill to expand breakdown. Edit or delete same-day logs in real time.</p>
+        </div>
+        <button type="button" onclick="copyTodayForCoach()" class="px-3 py-1.5 bg-navy-50 hover:bg-navy-100 text-navy-800 text-xs font-bold rounded-xl border border-navy-100 transition">
+          📋 Copy for Coach
+        </button>
+      </div>
+      <div id="copyStatus" class="text-xs text-emerald-700 font-semibold mb-2 hidden"></div>
+      <div id="entriesList" class="space-y-3"></div>
+    </section>
+
+  </main>
+
+  <script>
+    // =========================================================================
+    // 1. STORAGE KEYS, CONSTANTS, TAXONOMY, QUOTES & APPS SCRIPT BRIDGE
+    // =========================================================================
+    const STORAGE_KEYS = {
+      ENTRIES: 'chess_log_entries_v4',
+      MISSED_DB: 'chess_log_missed_db_v4',
+      GOLDEN_RULES: 'chess_log_golden_rules_v4',
+      SHEET_HISTORY: 'chess_log_sheet_history_v4',
+      MATERIALS: 'chess_log_materials_v4',
+      CONFIG: 'chess_log_config_v4',
+      LICHESS_CACHE: 'chess_log_lichess_cache_v4',
+      TIMER: 'chess_log_timer_v4'
+    };
+
+    const FIXED_ACCURACY_CATEGORIES = ['Opening', 'Strategy', 'Annotated games'];
+
+    const CATEGORY_BORDER_COLORS = {
+      'Core study': '#2e6b3e',
+      'Tactics': '#1a2a44',
+      'Opening': '#0284c7',
+      'Endgame': '#7c3aed',
+      'Strategy': '#0d9488',
+      'Annotated games': '#b45309',
+      'Live Game + Analysis': '#c9a227',
+      'Missed Problems': '#e11d48'
+    };
+
+    const CHESS_TAXONOMY = [
+      'Tactical / Blunders | Beginner | Hanging pieces for free',
+      'Tactical / Blunders | Beginner | Missing obvious one-move captures and threats',
+      'Tactical / Blunders | Beginner | Ignoring checks, pins, and forks',
+      'Tactical / Blunders | Novice | Missing simple two-move tactics',
+      'Tactical / Blunders | Novice | Missing discovered attacks and back-rank issues',
+      'Tactical / Blunders | Novice | Failing to do a quick safety scan before moving',
+      'Tactical / Blunders | Intermediate | Overlooking deeper tactical opportunities or counter-tactics',
+      'Tactical / Blunders | Intermediate | Stopping calculation too early in forcing lines',
+      'Tactical / Blunders | Advanced | Occasional oversights in complex or quiet positions',
+      'Tactical / Blunders | Advanced | Missing subtle prophylactic resources',
+      'Tactical / Blunders | Master+ | Rare calculation slips in extremely sharp, long variations',
+      'Tactical / Blunders | Master+ | Missing ultra-subtle study-like ideas',
+      'Opening | Beginner | Moving too many pawns especially flank pawns',
+      'Opening | Beginner | Bringing the queen out too early',
+      'Opening | Beginner | Ignoring the center (not occupying or controlling it)',
+      'Opening | Beginner | Not developing pieces quickly or castling early',
+      'Opening | Novice | Violating basic opening principles (slow development, blocking own pieces)',
+      'Opening | Novice | Making unnecessary weakening pawn moves',
+      'Opening | Intermediate | Memorizing opening lines without understanding the ideas',
+      'Opening | Intermediate | Poor move orders and transpositions',
+      'Opening | Intermediate | Over-extending pawns early in the game',
+      'Opening | Advanced | Inaccurate move orders leading to slightly inferior positions',
+      'Opening | Advanced | Choosing openings that do not suit their style',
+      'Opening | Master+ | Deep theoretical inaccuracies against prepared opponents',
+      'Opening | Master+ | Selecting lines that are practically difficult despite being objectively equal',
+      'Middlegame / Strategy | Beginner | Playing with no plan at all',
+      'Middlegame / Strategy | Beginner | Only thinking about your own moves (tunnel vision)',
+      'Middlegame / Strategy | Beginner | Launching premature and unsupported attacks',
+      'Middlegame / Strategy | Beginner | Moving the same piece multiple times in the opening',
+      'Middlegame / Strategy | Novice | Trading pieces indiscriminately without reason',
+      'Middlegame / Strategy | Novice | Creating bad traps instead of building solid plans',
+      'Middlegame / Strategy | Novice | Weakening king safety with unnecessary pawn pushes',
+      'Middlegame / Strategy | Intermediate | Drifting aimlessly without a clear plan',
+      'Middlegame / Strategy | Intermediate | Poor pawn structure management (creating weak, isolated or doubled pawns)',
+      'Middlegame / Strategy | Intermediate | Bad piece trades (e.g. trading good bishop for bad knight)',
+      'Middlegame / Strategy | Intermediate | Underestimating opponent threats',
+      'Middlegame / Strategy | Advanced | Inaccurate evaluation of positions (dynamic vs static advantages)',
+      'Middlegame / Strategy | Advanced | Weak prophylaxis (failing to prevent opponent plans)',
+      'Middlegame / Strategy | Advanced | Suboptimal pawn breaks or over-pushing in closed positions',
+      'Middlegame / Strategy | Advanced | Trading into slightly worse endgames without realizing it',
+      'Middlegame / Strategy | Master+ | Slight inaccuracies in long-term planning',
+      'Middlegame / Strategy | Master+ | Minor evaluation errors in complex imbalances',
+      'Middlegame / Strategy | Master+ | Failing to find the absolute best prophylactic move in quiet positions',
+      'Endgame | Beginner | Not knowing basic checkmates (king + queen vs king, etc.)',
+      'Endgame | Beginner | Poor awareness of pawn promotion and king activity',
+      'Endgame | Novice | Weak conversion of material advantages',
+      'Endgame | Novice | Failing to activate the king in the endgame',
+      'Endgame | Intermediate | Insufficient knowledge of theoretical endings (rook endings, opposition, pawn races)',
+      'Endgame | Intermediate | Failing to convert winning positions due to loss of concentration',
+      'Endgame | Advanced | Technical inaccuracies in theoretical endgames',
+      'Endgame | Advanced | Poor technique when converting small advantages',
+      'Endgame | Master+ | Imperfect technique in drawn or slightly better endgames',
+      'Endgame | Master+ | Missing the most precise winning method in complex endings',
+      'Psychological / Practical | Beginner | Playing too fast without checking for blunders',
+      'Psychological / Practical | Beginner | Rushing moves impulsively',
+      'Psychological / Practical | Beginner | Giving up too early or playing on in completely hopeless positions',
+      'Psychological / Practical | Novice | Over-focusing on material gain while ignoring initiative/position',
+      'Psychological / Practical | Novice | Poor time management (blitzing or panicking on the clock)',
+      'Psychological / Practical | Novice | Playing hope chess instead of forcing the issue',
+      'Psychological / Practical | Intermediate | Tilt after making a mistake',
+      'Psychological / Practical | Intermediate | Waiting passively for opponent to blunder',
+      'Psychological / Practical | Intermediate | Inadequate self-analysis of own games',
+      'Psychological / Practical | Advanced | Overthinking obvious moves leading to time trouble',
+      'Psychological / Practical | Advanced | Underestimating lower-rated opponents',
+      'Psychological / Practical | Advanced | Lack of objectivity in game analysis',
+      'Psychological / Practical | Master+ | Overconfidence leading to unnecessary risks',
+      'Psychological / Practical | Master+ | Fatigue or concentration lapses in long tournaments',
+      'Psychological / Practical | Master+ | Poor handling of must-win or must-draw situations',
+      'General Habits | Beginner | Poor piece coordination and leaving pieces undefended',
+      'General Habits | Beginner | Focusing only on attack and never on defense',
+      'General Habits | Novice | Neglecting piece activity and coordination',
+      'General Habits | Novice | Not analyzing your own games',
+      'General Habits | Intermediate | Over-reliance on tactics while neglecting strategy (or vice versa)',
+      'General Habits | Intermediate | Ignoring long-term strategic elements (outposts, open files, weak squares)',
+      'General Habits | Advanced | Insufficient depth when studying master games',
+      'General Habits | Advanced | Not balancing attack and defense dynamically',
+      'General Habits | Master+ | Not staying updated with latest theory and engine ideas',
+      'General Habits | Master+ | Insufficient physical and mental conditioning for peak performance'
+    ];
+
+    const QUOTES = [
+      { text: 'Play the opening like a book, the middlegame like a magician, and the endgame like a machine.', author: 'Rudolf Spielmann' },
+      { text: 'When you see a good move, look for a better one.', author: 'Emanuel Lasker' },
+      { text: 'You may learn much more from a game you lose than from a game you win.', author: 'Jose Raul Capablanca' },
+      { text: 'Tactics flow from a superior position.', author: 'Bobby Fischer' },
+      { text: 'Chess is 99 percent tactics.', author: 'Richard Teichmann' },
+      { text: 'Every chess master was once a beginner.', author: 'Irving Chernev' },
+      { text: 'The winner of the game is the player who makes the next-to-last mistake.', author: 'Savielly Tartakower' },
+      { text: 'Even a poor plan is better than no plan at all.', author: 'Mikhail Chigorin' },
+      { text: 'The threat is stronger than the execution.', author: 'Aron Nimzowitsch' },
+      { text: 'Help your pieces so they can help you.', author: 'Paul Morphy' },
+      { text: 'To avoid losing a piece, many a person has lost the game.', author: 'Savielly Tartakower' },
+      { text: 'A bad day of chess is still better than any good day of distractions.', author: 'GM Coaching Mindset' },
+      { text: 'In order to improve your game, you must study the endgame before everything else.', author: 'Jose Raul Capablanca' },
+      { text: 'Chess demands total concentration.', author: 'Bobby Fischer' },
+      { text: 'One bad move nullifies forty good ones.', author: 'I. A. Horowitz' },
+      { text: 'It is not enough to be a good player; you must also play well.', author: 'Siegbert Tarrasch' },
+      { text: 'Without error there can be no brilliancy.', author: 'Emanuel Lasker' },
+      { text: 'Discipline is choosing between what you want now and what you want most.', author: 'Abraham Lincoln' },
+      { text: 'Success is the sum of small efforts, repeated day in and day out.', author: 'Robert Collier' },
+      { text: 'We are what we repeatedly do. Excellence, then, is not an act, but a habit.', author: 'Will Durant' },
+      { text: 'Amateurs sit and wait for inspiration; the rest of us just get up and go to work.', author: 'Stephen King' },
+      { text: 'Hard work beats talent when talent does not work hard.', author: 'Tim Notke' },
+      { text: 'Focus on the process, not the rating. The rating is just the shadow of your habits.', author: 'Grandmaster Principle' },
+      { text: 'Slow, deliberate calculation today builds effortless intuition tomorrow.', author: 'Grandmaster Principle' },
+      { text: 'Don’t watch the clock; do what it does. Keep going.', author: 'Sam Levenson' },
+      { text: 'Small daily improvements over time lead to stunning results.', author: 'Robin Sharma' },
+      { text: 'The secret of your future is hidden in your daily routine.', author: 'Mike Murdock' },
+      { text: 'Consistency is what transforms average into excellence.', author: 'Coaching Maxim' },
+      { text: 'Trust the curriculum. Master the fundamentals deeply before chasing novelty.', author: 'Grandmaster Principle' },
+      { text: 'Before you touch a piece, ask: what did my opponent’s last move just unlock?', author: 'Grandmaster Blunder Check' },
+      { text: 'A quiet hour of deep focus is worth ten hours of distracted scrolling.', author: 'Deep Work Principle' },
+      { text: 'Fall seven times, stand up eight — and analyze why you fell.', author: 'Japanese Proverb' }
+    ];
+
+    const GOOGLE_APPS_SCRIPT_CODE = [
+      'function setupSheets() {',
+      '  var ss = SpreadsheetApp.getActiveSpreadsheet();',
+      '  var logSheet = ss.getSheetByName("Training Log") || ss.getSheets()[0];',
+      '  logSheet.setName("Training Log");',
+      '  var headers = [',
+      '    "Entry ID", "Timestamp", "Date", "Session Category", "Session Type",',
+      '    "Material Source", "Book / Material", "Active Time (min)", "Paused Time (min)",',
+      '    "Net Time (min)", "Focus (%)", "Current Page", "Total Pages", "Book Progress (%)",',
+      '    "Correct Problems", "Total Problems", "Accuracy (%)", "Streak (Days)",',
+      '    "Rest Shields", "Session Score (/100)", "Score Breakdown", "Game Result",',
+      '    "Key Mistakes (Top 2-3)", "Lichess Rapid Rating", "Lichess Total Games", "Notes", "Golden Rule"',
+      '  ];',
+      '  logSheet.getRange(1, 1, 1, headers.length).setValues([headers]).setFontWeight("bold");',
+      '  logSheet.setFrozenRows(1);',
+      '  var dash = ss.getSheetByName("Dashboard") || ss.insertSheet("Dashboard");',
+      '  dash.clear();',
+      '  var kpis = [',
+      '    ["Metric", "Value"],',
+      '    ["Total Sessions Logged", "=COUNTA(\'Training Log\'!C2:C)"],',
+      '    ["Total Net Training Hours", "=IFERROR(ROUND(SUM(\'Training Log\'!J2:J)/60, 1), 0)"],',
+      '    ["Total Paused/Distracted (min)", "=IFERROR(ROUND(SUM(\'Training Log\'!I2:I), 1), 0)"],',
+      '    ["Average Session Score (/100)", "=IFERROR(ROUND(AVERAGE(\'Training Log\'!T2:T), 1), 0)"],',
+      '    ["Average Focus (%)", "=IFERROR(ROUND(AVERAGE(\'Training Log\'!K2:K), 1), 0)"],',
+      '    ["Average Accuracy (%)", "=IFERROR(ROUND(AVERAGE(\'Training Log\'!Q2:Q), 1), 0)"],',
+      '    ["Current Streak (Days)", "=IFERROR(INDEX(FILTER(\'Training Log\'!R2:R, \'Training Log\'!R2:R<>\"\"), COUNTA(FILTER(\'Training Log\'!R2:R, \'Training Log\'!R2:R<>\"\"))), 0)"],',
+      '    ["Latest Lichess Rapid Rating", "=IFERROR(INDEX(FILTER(\'Training Log\'!X2:X, \'Training Log\'!X2:X<>\"\"), COUNTA(FILTER(\'Training Log\'!X2:X, \'Training Log\'!X2:X<>\"\"))), \"—\")"],',
+      '    ["Latest Lichess Total Games", "=IFERROR(INDEX(FILTER(\'Training Log\'!Y2:Y, \'Training Log\'!Y2:Y<>\"\"), COUNTA(FILTER(\'Training Log\'!Y2:Y, \'Training Log\'!Y2:Y<>\"\"))), \"—\")"]',
+      '  ];',
+      '  dash.getRange(1, 1, kpis.length, 2).setValues(kpis);',
+      '  dash.getRange(1, 1, 1, 2).setFontWeight("bold");',
+      '}',
+      '',
+      'function doGet() {',
+      '  var ss = SpreadsheetApp.getActiveSpreadsheet();',
+      '  var sheet = ss.getSheetByName("Training Log") || ss.getSheets()[0];',
+      '  var values = sheet.getDataRange().getValues();',
+      '  var mistakes = [];',
+      '  var goldenRules = [];',
+      '  for (var i = 1; i < values.length; i++) {',
+      '    var dateVal = values[i][2] ? String(values[i][2]).slice(0, 10) : "";',
+      '    var mistakeVal = values[i][22] ? String(values[i][22]) : "";',
+      '    var ruleVal = values[i][26] ? String(values[i][26]) : "";',
+      '    if (mistakeVal) mistakes.push({ date: dateVal, summary: mistakeVal });',
+      '    if (ruleVal) goldenRules.push({ date: dateVal, text: ruleVal });',
+      '  }',
+      '  return ContentService.createTextOutput(JSON.stringify({ mistakes: mistakes, goldenRules: goldenRules.slice(-5) }))',
+      '    .setMimeType(ContentService.MimeType.JSON);',
+      '}',
+      '',
+      'function doPost(e) {',
+      '  var data = JSON.parse(e.postData.contents);',
+      '  var ss = SpreadsheetApp.getActiveSpreadsheet();',
+      '  var sheet = ss.getSheetByName("Training Log") || ss.getSheets()[0];',
+      '  var row = [',
+      '    data.entryId || "", data.timestamp || "", data.date || "", data.sessionCategory || "",',
+      '    data.sessionType || "", data.materialSource || "", data.bookMaterial || "",',
+      '    data.activeMinutes !== undefined ? data.activeMinutes : "",',
+      '    data.pausedMinutes !== undefined ? data.pausedMinutes : "",',
+      '    data.netMinutes !== undefined ? data.netMinutes : "",',
+      '    data.focusLevel !== undefined ? data.focusLevel : "",',
+      '    data.currentPage !== undefined ? data.currentPage : "",',
+      '    data.totalPages !== undefined ? data.totalPages : "",',
+      '    data.bookProgressPct !== undefined ? data.bookProgressPct : "",',
+      '    data.correctProblems !== undefined ? data.correctProblems : "",',
+      '    data.totalProblems !== undefined ? data.totalProblems : "",',
+      '    data.accuracyPct !== undefined ? data.accuracyPct : "",',
+      '    data.streak !== undefined ? data.streak : "",',
+      '    data.restShields !== undefined ? data.restShields : "",',
+      '    data.sessionScore !== undefined ? data.sessionScore : "",',
+      '    data.scoreBreakdown || "", data.gameResult || "", data.keyMistakes || "",',
+      '    data.lichessRapidRating || "", data.lichessTotalGames || "",',
+      '    data.notes || "", data.goldenRule || ""',
+      '  ];',
+      '  var values = sheet.getDataRange().getValues();',
+      '  var targetRow = -1;',
+      '  for (var i = 1; i < values.length; i++) {',
+      '    if (String(values[i][0]) === String(data.entryId)) { targetRow = i + 1; break; }',
+      '  }',
+      '  if (data.action === "delete") {',
+      '    if (targetRow !== -1) sheet.deleteRow(targetRow);',
+      '  } else if (data.action === "update" && targetRow !== -1) {',
+      '    sheet.getRange(targetRow, 1, 1, row.length).setValues([row]);',
+      '  } else {',
+      '    sheet.appendRow(row);',
+      '  }',
+      '  return ContentService.createTextOutput(JSON.stringify({ status: "ok" }))',
+      '    .setMimeType(ContentService.MimeType.JSON);',
+      '}'
+    ].join('\n');
+
+    // =========================================================================
+    // 2. APPLICATION STATE VARIABLES
+    // =========================================================================
+    let entries = [];
+    let missedProblemsDB = [];
+    let goldenRulesDB = [];
+    let sheetHistoryMistakes = [];
+    let materialHistory = [];
+    let config = { sheetUrl: '', geminiKey: '', lichessUser: 'Abhi1990' };
+    let lichessStats = { rating: null, games: null };
+    let timerState = {
+      status: 'idle',
+      lockedCategory: null,
+      goldenRulesAckTs: null,
+      activeSeconds: 0,
+      pausedSeconds: 0,
+      lastTickTs: null
+    };
+    let timerInterval = null;
+    let currentSessionType = 'Practice-based';
+    let currentGameResult = '';
+    let currentDrillSelection = [];
+    let editingEntryId = null;
+    let confirmDeleteId = null;
+    let expandedScoreIds = new Set();
+
+    let liveAnalysisState = {
+      freshGameVerified: false,
+      lichessPreAnalyzed: false,
+      reportGenerated: false,
+      gameMeta: null,
+      plies: [],
+      walkthroughChunks: [],
+      checkpoints: [],
+      thinkingWorkout: [],
+      newGoldenRule: '',
+      sourceLabel: ''
+    };
+
+    // =========================================================================
+    // 3. CORE UTILITY HELPERS
+    // =========================================================================
+    function getTodayISO() {
+      const now = new Date();
+      const y = now.getFullYear();
+      const m = String(now.getMonth() + 1).padStart(2, '0');
+      const d = String(now.getDate()).padStart(2, '0');
+      return `${y}-${m}-${d}`;
+    }
+
+    function shiftISO(isoStr, days) {
+      const parts = String(isoStr).split('-').map(Number);
+      const dt = new Date(parts[0], (parts[1] || 1) - 1, (parts[2] || 1) + days);
+      const y = dt.getFullYear();
+      const m = String(dt.getMonth() + 1).padStart(2, '0');
+      const d = String(dt.getDate()).padStart(2, '0');
+      return `${y}-${m}-${d}`;
+    }
+
+    function generateId(prefix = 'id') {
+      return `${prefix}_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
+    }
+
+    function formatMMSS(totalSec) {
+      const sec = Math.max(0, Math.floor(Number(totalSec) || 0));
+      const m = Math.floor(sec / 60);
+      const s = sec % 60;
+      return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+    }
+
+    function escapeHtml(str) {
+      if (str === null || str === undefined) return '';
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function copyTextFallback(text) {
+      try {
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        ta.setAttribute('readonly', '');
+        ta.style.position = 'fixed';
+        ta.style.top = '-9999px';
+        ta.style.left = '-9999px';
+        document.body.appendChild(ta);
+        ta.select();
+        const ok = document.execCommand('copy');
+        document.body.removeChild(ta);
+        return ok;
+      } catch {
+        return false;
+      }
+    }
+
+    // =========================================================================
+    // 4. BUILT-IN PURE DIAGRAM MODE CHESSBOARD RENDERER (BLACK & WHITE BOOK STYLE)
+    // =========================================================================
+    const PIECE_UNICODE = {
+      K: '♔', Q: '♕', R: '♖', B: '♗', N: '♘', P: '♙',
+      k: '♚', q: '♛', r: '♜', b: '♝', n: '♞', p: '♟'
+    };
+
+    const PIECE_SOLID_SILHOUETTE = {
+      K: '♚', Q: '♛', R: '♜', B: '♝', N: '♞', P: '♟'
+    };
+
+    function parseFenBoard(fen) {
+      const rows = (fen || 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR').split(' ')[0].split('/');
+      const board = [];
+      for (let r = 0; r < 8; r++) {
+        const row = [];
+        const line = rows[r] || '8';
+        for (const ch of line) {
+          if (ch >= '1' && ch <= '8') {
+            for (let k = 0; k < Number(ch); k++) row.push(null);
+          } else {
+            row.push(ch);
+          }
+        }
+        while (row.length < 8) row.push(null);
+        board.push(row);
+      }
+      return board;
+    }
+
+    function squareToCoord(sq) {
+      if (!sq || sq.length !== 2) return null;
+      const col = sq.charCodeAt(0) - 97; // a=0..h=7
+      const rank = Number(sq[1]); // 1..8
+      const row = 8 - rank; // rank 8 -> row 0
+      if (col < 0 || col > 7 || row < 0 || row > 7) return null;
+      return { row, col };
+    }
+
+    function renderPureDiagramSVG(fen, orientation = 'White', highlightFrom = null, highlightTo = null) {
+      const board = parseFenBoard(fen);
+      const flipped = orientation === 'Black';
+      const sqSize = 40;
+      const fromCoord = squareToCoord(highlightFrom);
+      const toCoord = squareToCoord(highlightTo);
+      const files = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'];
+
+      let svg = `<svg viewBox="0 0 320 320" class="w-full max-w-[260px] h-auto rounded-xl overflow-hidden shadow-md border-2 border-black select-none bg-white" role="img" aria-label="Black and White Pure Diagram Chess Position">`;
+
+      for (let vr = 0; vr < 8; vr++) {
+        for (let vc = 0; vc < 8; vc++) {
+          const r = flipped ? 7 - vr : vr;
+          const c = flipped ? 7 - vc : vc;
+          const isLight = (r + c) % 2 === 0;
+          // Crisp monochrome chess-book squares: pure white & cool light gray
+          const fill = isLight ? '#ffffff' : '#cbd5e1';
+
+          const isHighlighted =
+            (fromCoord && fromCoord.row === r && fromCoord.col === c) ||
+            (toCoord && toCoord.row === r && toCoord.col === c);
+
+          const x = vc * sqSize;
+          const y = vr * sqSize;
+          svg += `<rect x="${x}" y="${y}" width="${sqSize}" height="${sqSize}" fill="${fill}" />`;
+          if (isHighlighted) {
+            // High-contrast monochrome last-move indicator
+            svg += `<rect x="${x + 1.5}" y="${y + 1.5}" width="${sqSize - 3}" height="${sqSize - 3}" fill="rgba(0, 0, 0, 0.12)" stroke="#111827" stroke-width="2" stroke-dasharray="4 2" />`;
+          }
+
+          // Edge coordinate labels in crisp black
+          if (vc === 0) {
+            const rankLabel = 8 - r;
+            svg += `<text x="${x + 3}" y="${y + 11}" font-size="9" font-weight="800" fill="#111827">${rankLabel}</text>`;
+          }
+          if (vr === 7) {
+            const fileLabel = files[c];
+            svg += `<text x="${x + sqSize - 8}" y="${y + sqSize - 3}" font-size="9" font-weight="800" fill="#111827">${fileLabel}</text>`;
+          }
+
+          const piece = board[r][c];
+          if (piece && PIECE_UNICODE[piece]) {
+            const isWhitePiece = piece === piece.toUpperCase();
+            const px = x + sqSize / 2;
+            const py = y + sqSize / 2 + 11;
+            if (isWhitePiece) {
+              // Layered pure white silhouette + crisp black detail lines (book diagram look)
+              svg += `<text x="${px}" y="${py}" text-anchor="middle" font-size="30" class="chess-piece-white-bg">${PIECE_SOLID_SILHOUETTE[piece]}</text>`;
+              svg += `<text x="${px}" y="${py}" text-anchor="middle" font-size="30" class="chess-piece-white-fg">${PIECE_UNICODE[piece]}</text>`;
+            } else {
+              svg += `<text x="${px}" y="${py}" text-anchor="middle" font-size="30" class="chess-piece-black">${PIECE_UNICODE[piece]}</text>`;
+            }
+          }
+        }
+      }
+
+      svg += `</svg>`;
+      return svg;
+    }
+
+    function extractPliesFromGame(movesStr, pgnStr) {
+      if (typeof Chess === 'undefined') return [];
+      const chess = new Chess();
+      let verboseMoves = [];
+
+      try {
+        if (movesStr && movesStr.trim()) {
+          const tokens = movesStr.trim().split(/\s+/);
+          for (const t of tokens) {
+            const mv = chess.move(t, { sloppy: true });
+            if (!mv) break;
+          }
+          verboseMoves = chess.history({ verbose: true });
+        } else if (pgnStr && pgnStr.trim()) {
+          chess.load_pgn(pgnStr);
+          verboseMoves = chess.history({ verbose: true });
+        }
+      } catch {
+        return [];
+      }
+
+      // Replay cleanly from start to record fenBefore, fenAfter, and opponent's previous move
+      const replay = new Chess();
+      const plies = [];
+      let prevFrom = null;
+      let prevTo = null;
+
+      verboseMoves.forEach((mv, idx) => {
+        const fenBefore = replay.fen();
+        const applied = replay.move({ from: mv.from, to: mv.to, promotion: mv.promotion });
+        const fenAfter = replay.fen();
+        plies.push({
+          ply: idx + 1,
+          moveNum: Math.floor(idx / 2) + 1,
+          side: idx % 2 === 0 ? 'White' : 'Black',
+          san: applied ? applied.san : mv.san,
+          from: mv.from,
+          to: mv.to,
+          fenBefore,
+          fenAfter,
+          prevFrom,
+          prevTo
+        });
+        prevFrom = mv.from;
+        prevTo = mv.to;
+      });
+      return plies;
+    }
+
+    // =========================================================================
+    // 5. STORAGE, CONFIGURATION & SHEET SYNC
+    // =========================================================================
+    function loadAllState() {
+      try { entries = JSON.parse(localStorage.getItem(STORAGE_KEYS.ENTRIES) || '[]'); } catch { entries = []; }
+      try { missedProblemsDB = JSON.parse(localStorage.getItem(STORAGE_KEYS.MISSED_DB) || '[]'); } catch { missedProblemsDB = []; }
+      try { goldenRulesDB = JSON.parse(localStorage.getItem(STORAGE_KEYS.GOLDEN_RULES) || '[]'); } catch { goldenRulesDB = []; }
+      try { sheetHistoryMistakes = JSON.parse(localStorage.getItem(STORAGE_KEYS.SHEET_HISTORY) || '[]'); } catch { sheetHistoryMistakes = []; }
+      try { materialHistory = JSON.parse(localStorage.getItem(STORAGE_KEYS.MATERIALS) || '[]'); } catch { materialHistory = []; }
+      try {
+        const savedCfg = JSON.parse(localStorage.getItem(STORAGE_KEYS.CONFIG) || '{}');
+        config = {
+          sheetUrl: savedCfg.sheetUrl || '',
+          geminiKey: savedCfg.geminiKey || '',
+          lichessUser: savedCfg.lichessUser || 'Abhi1990'
+        };
+      } catch {
+        config = { sheetUrl: '', geminiKey: '', lichessUser: 'Abhi1990' };
+      }
+      try {
+        const cachedLichess = JSON.parse(localStorage.getItem(STORAGE_KEYS.LICHESS_CACHE) || '{}');
+        if (cachedLichess.rating) lichessStats.rating = cachedLichess.rating;
+        if (cachedLichess.games) lichessStats.games = cachedLichess.games;
+      } catch {}
+      try {
+        const savedTimer = JSON.parse(localStorage.getItem(STORAGE_KEYS.TIMER) || 'null');
+        if (savedTimer && savedTimer.status) {
+          timerState = savedTimer;
+          if (timerState.lastTickTs && (timerState.status === 'running' || timerState.status === 'paused')) {
+            const elapsedSec = Math.max(0, Math.floor((Date.now() - timerState.lastTickTs) / 1000));
+            if (timerState.status === 'running') timerState.activeSeconds += elapsedSec;
+            if (timerState.status === 'paused') timerState.pausedSeconds += elapsedSec;
+            timerState.lastTickTs = Date.now();
+          }
+        }
+      } catch {}
+    }
+
+    function saveEntries() { localStorage.setItem(STORAGE_KEYS.ENTRIES, JSON.stringify(entries)); }
+    function saveMissedDB() { localStorage.setItem(STORAGE_KEYS.MISSED_DB, JSON.stringify(missedProblemsDB)); }
+    function saveGoldenRules() { localStorage.setItem(STORAGE_KEYS.GOLDEN_RULES, JSON.stringify(goldenRulesDB.slice(-5))); }
+    function saveMaterials() { localStorage.setItem(STORAGE_KEYS.MATERIALS, JSON.stringify(materialHistory)); }
+    function saveTimerState() { localStorage.setItem(STORAGE_KEYS.TIMER, JSON.stringify(timerState)); }
+
+    function toggleConfigPanel() {
+      document.getElementById('configPanel').classList.toggle('hidden');
+    }
+
+    function populateConfigInputs() {
+      document.getElementById('configSheetUrl').value = config.sheetUrl;
+      document.getElementById('configLichessUser').value = config.lichessUser;
+      document.getElementById('configGeminiKey').value = config.geminiKey;
+      document.getElementById('lichessUserLabel').textContent = config.lichessUser;
+      updateSheetStatusUI();
+    }
+
+    function saveConfig() {
+      config.sheetUrl = document.getElementById('configSheetUrl').value.trim();
+      config.lichessUser = document.getElementById('configLichessUser').value.trim() || 'Abhi1990';
+      config.geminiKey = document.getElementById('configGeminiKey').value.trim();
+      localStorage.setItem(STORAGE_KEYS.CONFIG, JSON.stringify(config));
+      document.getElementById('lichessUserLabel').textContent = config.lichessUser;
+      updateSheetStatusUI();
+      const msg = document.getElementById('configSaveMsg');
+      msg.textContent = 'Settings saved ✓';
+      setTimeout(() => { msg.textContent = ''; }, 2500);
+      fetchLichessStats(true);
+      if (config.sheetUrl) pullHistoryFromSheet();
+    }
+
+    function copyAppsScript() {
+      if (copyTextFallback(GOOGLE_APPS_SCRIPT_CODE)) {
+        const msg = document.getElementById('scriptCopyMsg');
+        msg.classList.remove('hidden');
+        setTimeout(() => msg.classList.add('hidden'), 3000);
+      }
+    }
+
+    async function pullHistoryFromSheet() {
+      if (!config.sheetUrl) return;
+      try {
+        const res = await fetch(config.sheetUrl);
+        if (!res.ok) return;
+        const data = await res.json();
+        if (Array.isArray(data.mistakes)) {
+          sheetHistoryMistakes = data.mistakes;
+          localStorage.setItem(STORAGE_KEYS.SHEET_HISTORY, JSON.stringify(sheetHistoryMistakes));
+        }
+        if (Array.isArray(data.goldenRules) && data.goldenRules.length > 0 && goldenRulesDB.length === 0) {
+          goldenRulesDB = data.goldenRules.slice(-5).map(r => ({
+            id: generateId('gr'),
+            text: r.text,
+            date: r.date || getTodayISO()
+          }));
+          saveGoldenRules();
+          renderGoldenRulesChecklist();
+        }
+        const msg = document.getElementById('configSaveMsg');
+        if (msg) {
+          msg.textContent = 'Pulled past mistakes & Golden Rules from Sheet ✓';
+          setTimeout(() => { msg.textContent = ''; }, 2500);
+        }
+      } catch {}
+    }
+
+    function updateSheetStatusUI() {
+      const dot = document.getElementById('sheetStatusDot');
+      dot.className = config.sheetUrl ? 'w-2 h-2 rounded-full bg-emerald-400' : 'w-2 h-2 rounded-full bg-amber-400';
+
+      const pending = entries.filter(e => !e.synced).length;
+      const syncBtn = document.getElementById('syncPendingBtn');
+      const countEl = document.getElementById('pendingCount');
+      if (config.sheetUrl && pending > 0) {
+        syncBtn.classList.remove('hidden');
+        countEl.textContent = pending;
+      } else {
+        syncBtn.classList.add('hidden');
+      }
+    }
+
+    // =========================================================================
+    // 6. LICHESS PROFILE & QUOTES
+    // =========================================================================
+    async function fetchLichessStats() {
+      const username = config.lichessUser || 'Abhi1990';
+      const ratingEl = document.getElementById('lichessRatingDisplay');
+      const gamesEl = document.getElementById('lichessGamesDisplay');
+      const statusEl = document.getElementById('lichessStatusText');
+      const dotEl = document.getElementById('lichessLiveDot');
+
+      if (lichessStats.rating) ratingEl.textContent = lichessStats.rating;
+      if (lichessStats.games) gamesEl.textContent = lichessStats.games;
+      statusEl.textContent = `Fetching live profile for ${username}...`;
+
+      try {
+        const res = await fetch(`https://lichess.org/api/user/${encodeURIComponent(username)}`, {
+          headers: { 'Accept': 'application/json' }
+        });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const data = await res.json();
+        const rapidRating = data?.perfs?.rapid?.rating ?? '—';
+        const totalGames = data?.count?.all ?? '—';
+
+        lichessStats = { rating: rapidRating, games: totalGames };
+        localStorage.setItem(STORAGE_KEYS.LICHESS_CACHE, JSON.stringify({ ...lichessStats, updatedAt: new Date().toISOString() }));
+
+        ratingEl.textContent = rapidRating;
+        gamesEl.textContent = totalGames;
+        dotEl.className = 'w-2.5 h-2.5 rounded-full bg-emerald-500';
+        statusEl.textContent = `Live synced • ${new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`;
+      } catch {
+        dotEl.className = 'w-2.5 h-2.5 rounded-full bg-amber-400';
+        statusEl.textContent = lichessStats.rating ? 'Offline / rate-limited — showing cached stats' : 'Could not reach Lichess';
+      }
+    }
+
+    let lastQuoteIdx = -1;
+    function showRandomQuote() {
+      let idx = Math.floor(Math.random() * QUOTES.length);
+      if (idx === lastQuoteIdx && QUOTES.length > 1) idx = (idx + 1) % QUOTES.length;
+      lastQuoteIdx = idx;
+      const q = QUOTES[idx];
+      document.getElementById('quoteText').textContent = `"${q.text}"`;
+      document.getElementById('quoteAuthor').textContent = `— ${q.author}`;
+    }
+
+    // =========================================================================
+    // 7. STREAK & REST DAY SHIELD ENGINE
+    // =========================================================================
+    function computeStreakAndShields() {
+      const uniqueDates = Array.from(new Set(entries.map(e => e.date).filter(Boolean))).sort();
+      if (uniqueDates.length === 0) return { streak: 0, shields: 0, progressToNext: 0 };
+
+      const activeSet = new Set(uniqueDates);
+      const today = getTodayISO();
+      let streak = 0, shields = 0, consecutiveSinceShield = 0;
+      let cursor = uniqueDates[0];
+      let safety = 0;
+
+      while (cursor <= today && safety < 2000) {
+        safety++;
+        if (activeSet.has(cursor)) {
+          streak += 1;
+          consecutiveSinceShield += 1;
+          if (consecutiveSinceShield >= 6) {
+            shields += 1;
+            consecutiveSinceShield = 0;
+          }
+        } else if (cursor < today) {
+          if (shields > 0) shields -= 1;
+          else { streak = 0; consecutiveSinceShield = 0; }
+        }
+        cursor = shiftISO(cursor, 1);
+      }
+      return { streak, shields, progressToNext: consecutiveSinceShield };
+    }
+
+    function updateStreakAndShieldsUI() {
+      const { streak, shields, progressToNext } = computeStreakAndShields();
+      document.getElementById('streakCountText').textContent = `${streak}-Day Streak`;
+      document.getElementById('shieldCountText').textContent = `${shields} Shield${shields === 1 ? '' : 's'}`;
+      document.getElementById('shieldProgressText').textContent = `(${progressToNext}/6)`;
+    }
+
+    // =========================================================================
+    // 8. PRE-GAME GOLDEN RULES CHECKLIST & LOCKED DUAL TIMER
+    // =========================================================================
+    function renderGoldenRulesChecklist() {
+      const listEl = document.getElementById('goldenRulesList');
+      const rules = goldenRulesDB.slice(-5);
+      const isLocked = timerState.status !== 'idle' && timerState.lockedCategory === 'Live Game + Analysis';
+
+      if (rules.length === 0) {
+        listEl.innerHTML = `
+          <label class="flex items-start gap-2.5 bg-white/90 rounded-xl p-3 border border-gold-400/50 cursor-pointer">
+            <input type="checkbox" class="golden-rule-cb mt-0.5 w-4 h-4 accent-navy-800 rounded" ${isLocked ? 'checked disabled' : ''} onchange="updateStartButtonLockState()" />
+            <span class="text-xs font-semibold text-navy-800 leading-relaxed">
+              Relax and play like a champion — think calmly before every single move, check for your opponent's threats, and enjoy the battle.
+            </span>
+          </label>
+        `;
+      } else {
+        listEl.innerHTML = rules.map((r, i) => `
+          <label class="flex items-start gap-2.5 bg-white/90 rounded-xl p-2.5 border border-gold-400/40 cursor-pointer">
+            <input type="checkbox" class="golden-rule-cb mt-0.5 w-4 h-4 accent-navy-800 rounded" ${isLocked ? 'checked disabled' : ''} onchange="updateStartButtonLockState()" />
+            <span class="text-xs text-navy-800 leading-relaxed">
+              <strong class="text-gold-600">Rule ${i + 1}:</strong> ${escapeHtml(r.text)}
+            </span>
+          </label>
+        `).join('');
+      }
+
+      const timeBadge = document.getElementById('goldenRulesTimeBadge');
+      if (timerState.goldenRulesAckTs && isLocked) {
+        timeBadge.classList.remove('hidden');
+        timeBadge.textContent = `✓ Checked at ${new Date(timerState.goldenRulesAckTs).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' })}`;
+      } else {
+        timeBadge.classList.add('hidden');
+      }
+      updateStartButtonLockState();
+    }
+
+    function areAllGoldenRulesChecked() {
+      const cbs = Array.from(document.querySelectorAll('.golden-rule-cb'));
+      return cbs.length > 0 && cbs.every(cb => cb.checked);
+    }
+
+    function updateStartButtonLockState() {
+      const cat = document.getElementById('sessionCategory').value;
+      const btnStart = document.getElementById('btnStartTimer');
+      const hintEl = document.getElementById('timerLockHint');
+
+      if (timerState.status === 'idle' && cat === 'Live Game + Analysis') {
+        const ready = areAllGoldenRulesChecked();
+        btnStart.disabled = !ready;
+        btnStart.className = ready
+          ? 'flex-1 sm:flex-none px-5 py-2.5 bg-navy-800 hover:bg-navy-700 text-white text-xs font-bold rounded-xl transition'
+          : 'flex-1 sm:flex-none px-5 py-2.5 bg-slate-300 text-slate-500 text-xs font-bold rounded-xl cursor-not-allowed';
+        hintEl.textContent = ready ? 'Ready — click Start Session, then begin your Lichess game!' : 'Tick all Pre-Game Golden Rules above to unlock Start Session.';
+      } else if (timerState.status === 'idle') {
+        btnStart.disabled = false;
+        btnStart.className = 'flex-1 sm:flex-none px-5 py-2.5 bg-navy-800 hover:bg-navy-700 text-white text-xs font-bold rounded-xl transition';
+        hintEl.textContent = '';
+      }
+    }
+
+    function isLiveGameAnalysisComplete() {
+      if (!liveAnalysisState.freshGameVerified || !liveAnalysisState.lichessPreAnalyzed || !liveAnalysisState.reportGenerated) {
+        return false;
+      }
+      const allCpDone = liveAnalysisState.checkpoints.length > 0 && liveAnalysisState.checkpoints.every(cp => cp.graded);
+      const allMcqDone = liveAnalysisState.thinkingWorkout.every(q => q.selectedIndex !== null && q.selectedIndex !== undefined);
+      return allCpDone && allMcqDone;
+    }
+
+    function updateLiveGameLockGateUI() {
+      const isLockedLive = timerState.status !== 'idle' && timerState.lockedCategory === 'Live Game + Analysis';
+      const gateEl = document.getElementById('liveGameLockGate');
+      const btnEnd = document.getElementById('btnEndTimer');
+      const hintEl = document.getElementById('timerLockHint');
+
+      if (!isLockedLive) {
+        gateEl.classList.add('hidden');
+        if (timerState.status !== 'idle') {
+          btnEnd.disabled = false;
+          btnEnd.className = 'flex-1 sm:flex-none px-4 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold rounded-xl transition';
+          hintEl.textContent = '';
+        }
+        return;
+      }
+
+      gateEl.classList.remove('hidden');
+      const step1 = liveAnalysisState.freshGameVerified;
+      const step2 = liveAnalysisState.lichessPreAnalyzed;
+      const step3 = liveAnalysisState.reportGenerated;
+      const step4 = step3 &&
+        liveAnalysisState.checkpoints.length > 0 &&
+        liveAnalysisState.checkpoints.every(cp => cp.graded) &&
+        liveAnalysisState.thinkingWorkout.every(q => q.selectedIndex !== null && q.selectedIndex !== undefined);
+
+      const states = [step1, step2, step3, step4];
+      const doneCount = states.filter(Boolean).length;
+      document.getElementById('lockGateProgressText').textContent = `${doneCount} / 4 Complete`;
+
+      states.forEach((done, i) => {
+        const el = document.getElementById(`gateStep${i + 1}`);
+        const icon = el.querySelector('span');
+        if (done) {
+          el.className = 'flex items-center gap-2 px-2.5 py-1.5 rounded-lg bg-emerald-50 border border-emerald-300 text-emerald-900 font-semibold';
+          icon.textContent = '✅';
+        } else {
+          el.className = 'flex items-center gap-2 px-2.5 py-1.5 rounded-lg bg-white border border-slate-200 text-slate-600';
+          icon.textContent = '☐';
+        }
+      });
+
+      const unlocked = step1 && step2 && step3 && step4;
+      btnEnd.disabled = !unlocked;
+      btnEnd.className = unlocked
+        ? 'flex-1 sm:flex-none px-4 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold rounded-xl transition'
+        : 'flex-1 sm:flex-none px-4 py-2.5 bg-slate-300 text-slate-500 text-xs font-bold rounded-xl cursor-not-allowed';
+      hintEl.textContent = unlocked
+        ? 'All 4 gates complete — click End & Fill Time to log your session!'
+        : 'Complete all 4 analysis steps below to unlock End Session (or Abort for 0 credit).';
+    }
+
+    function startTimer() {
+      const cat = document.getElementById('sessionCategory').value;
+      if (cat === 'Live Game + Analysis' && !areAllGoldenRulesChecked()) {
+        updateStartButtonLockState();
+        return;
+      }
+
+      if (timerState.status === 'idle') {
+        showRandomQuote();
+        timerState.lockedCategory = cat;
+        timerState.goldenRulesAckTs = cat === 'Live Game + Analysis' ? Date.now() : null;
+      }
+      timerState.status = 'running';
+      timerState.lastTickTs = Date.now();
+      saveTimerState();
+      ensureTimerInterval();
+      renderGoldenRulesChecklist();
+      updateTimerUI();
+      updateGoalBarUI();
+    }
+
+    function togglePauseTimer() {
+      if (timerState.status === 'running') {
+        timerState.status = 'paused';
+        timerState.lastTickTs = Date.now();
+      } else if (timerState.status === 'paused') {
+        timerState.status = 'running';
+        timerState.lastTickTs = Date.now();
+      }
+      saveTimerState();
+      ensureTimerInterval();
+      updateTimerUI();
+      updateGoalBarUI();
+    }
+
+    function endTimer() {
+      if (timerState.lockedCategory === 'Live Game + Analysis' && !isLiveGameAnalysisComplete()) {
+        updateLiveGameLockGateUI();
+        return;
+      }
+
+      const activeMin = Math.round((timerState.activeSeconds / 60) * 10) / 10;
+      const pausedMin = Math.round((timerState.pausedSeconds / 60) * 10) / 10;
+      document.getElementById('activeMinutes').value = activeMin > 0 ? activeMin : 0;
+      document.getElementById('pausedMinutes').value = pausedMin > 0 ? pausedMin : 0;
+
+      timerState = { status: 'idle', lockedCategory: null, goldenRulesAckTs: null, activeSeconds: 0, pausedSeconds: 0, lastTickTs: null };
+      saveTimerState();
+      stopTimerInterval();
+      updateTimerUI();
+      updateGoalBarUI();
+      updateLiveScorePreview();
+      showFormStatus('Timer completed & filled into Active / Paused fields ✓ Now click + Log Session.', false);
+    }
+
+    function showAbortConfirm() {
+      document.getElementById('btnAbortInitial').classList.add('hidden');
+      document.getElementById('abortConfirmGroup').classList.remove('hidden');
+    }
+
+    function hideAbortConfirm() {
+      document.getElementById('abortConfirmGroup').classList.add('hidden');
+      document.getElementById('btnAbortInitial').classList.remove('hidden');
+    }
+
+    function confirmAbortSession() {
+      hideAbortConfirm();
+      resetLiveAnalysisState();
+      timerState = { status: 'idle', lockedCategory: null, goldenRulesAckTs: null, activeSeconds: 0, pausedSeconds: 0, lastTickTs: null };
+      saveTimerState();
+      stopTimerInterval();
+      renderGoldenRulesChecklist();
+      updateTimerUI();
+      updateGoalBarUI();
+      showFormStatus('Session aborted cleanly (0 minutes, 0 score, 0 streak credit awarded).', true);
+    }
+
+    function resetTimer() {
+      if (timerState.status !== 'idle' && timerState.lockedCategory === 'Live Game + Analysis') {
+        showAbortConfirm();
+        return;
+      }
+      timerState = { status: 'idle', lockedCategory: null, goldenRulesAckTs: null, activeSeconds: 0, pausedSeconds: 0, lastTickTs: null };
+      saveTimerState();
+      stopTimerInterval();
+      updateTimerUI();
+      updateGoalBarUI();
+    }
+
+    function ensureTimerInterval() {
+      if (timerInterval) return;
+      timerInterval = setInterval(() => {
+        if (timerState.status === 'running') {
+          timerState.activeSeconds += 1;
+          timerState.lastTickTs = Date.now();
+        } else if (timerState.status === 'paused') {
+          timerState.pausedSeconds += 1;
+          timerState.lastTickTs = Date.now();
+        } else {
+          stopTimerInterval();
+          return;
+        }
+        saveTimerState();
+        updateTimerUI();
+        updateGoalBarUI();
+      }, 1000);
+    }
+
+    function stopTimerInterval() {
+      if (timerInterval) { clearInterval(timerInterval); timerInterval = null; }
+    }
+
+    function updateTimerUI() {
+      document.getElementById('activeTimerDisplay').textContent = formatMMSS(timerState.activeSeconds);
+      document.getElementById('pausedTimerDisplay').textContent = formatMMSS(timerState.pausedSeconds);
+
+      const badge = document.getElementById('timerStateBadge');
+      const btnStart = document.getElementById('btnStartTimer');
+      const btnPause = document.getElementById('btnPauseTimer');
+      const btnEnd = document.getElementById('btnEndTimer');
+      const btnReset = document.getElementById('btnResetTimer');
+      const abortWrap = document.getElementById('abortControls');
+      const catSelect = document.getElementById('sessionCategory');
+
+      if (timerState.status === 'idle') {
+        catSelect.disabled = false;
+        badge.textContent = 'Idle';
+        badge.className = 'text-[11px] font-bold px-2 py-0.5 rounded-full bg-slate-100 text-slate-600';
+        btnStart.classList.remove('hidden');
+        btnPause.classList.add('hidden');
+        btnEnd.classList.add('hidden');
+        abortWrap.classList.add('hidden');
+        btnReset.classList.remove('hidden');
+        updateStartButtonLockState();
+      } else {
+        if (timerState.lockedCategory) catSelect.value = timerState.lockedCategory;
+        catSelect.disabled = true;
+        btnStart.classList.add('hidden');
+        btnPause.classList.remove('hidden');
+        btnEnd.classList.remove('hidden');
+
+        if (timerState.lockedCategory === 'Live Game + Analysis') {
+          abortWrap.classList.remove('hidden');
+          btnReset.classList.add('hidden');
+        } else {
+          abortWrap.classList.add('hidden');
+          btnReset.classList.remove('hidden');
+        }
+
+        if (timerState.status === 'running') {
+          badge.textContent = 'Active';
+          badge.className = 'text-[11px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700 animate-pulse-soft';
+          btnPause.textContent = '⏸ Pause';
+          btnPause.className = 'flex-1 sm:flex-none px-4 py-2.5 bg-amber-500 hover:bg-amber-600 text-white text-xs font-bold rounded-xl transition';
+        } else {
+          badge.textContent = 'Paused (Distracted)';
+          badge.className = 'text-[11px] font-bold px-2 py-0.5 rounded-full bg-rose-100 text-rose-700 animate-pulse-soft';
+          btnPause.textContent = '▶ Resume';
+          btnPause.className = 'flex-1 sm:flex-none px-4 py-2.5 bg-navy-800 hover:bg-navy-700 text-white text-xs font-bold rounded-xl transition';
+        }
+      }
+
+      updateLiveGameLockGateUI();
+    }
+
+    function updateGoalBarUI() {
+      const today = getTodayISO();
+      const loggedNetMin = entries
+        .filter(e => e.date === today)
+        .reduce((acc, e) => acc + Math.max(0, (Number(e.activeMinutes) || 0) - (Number(e.pausedMinutes) || 0)), 0);
+
+      const liveNetMin = (timerState.activeSeconds - timerState.pausedSeconds) / 60;
+      const totalGoalMin = Math.max(0, loggedNetMin + liveNetMin);
+      const pct = Math.min(100, Math.round((totalGoalMin / 120) * 100));
+
+      const fillEl = document.getElementById('goalBarFill');
+      const textEl = document.getElementById('goalBarText');
+      const tagEl = document.getElementById('goalBarStateTag');
+
+      fillEl.style.width = `${pct}%`;
+      textEl.textContent = `${totalGoalMin.toFixed(1)} / 120 min (${pct}%)`;
+
+      if (timerState.status === 'paused') {
+        fillEl.className = 'h-full bg-rose-500 rounded-full transition-all duration-300';
+        tagEl.classList.remove('hidden');
+        tagEl.textContent = 'DRAINING (PAUSED)';
+        tagEl.className = 'text-[10px] px-1.5 py-0.5 rounded-md font-bold bg-rose-500/20 text-rose-300';
+      } else if (timerState.status === 'running') {
+        fillEl.className = 'h-full bg-emerald-400 rounded-full transition-all duration-300';
+        tagEl.classList.remove('hidden');
+        tagEl.textContent = 'RECORDING';
+        tagEl.className = 'text-[10px] px-1.5 py-0.5 rounded-md font-bold bg-emerald-500/20 text-emerald-300';
+      } else {
+        fillEl.className = 'h-full bg-gold-500 rounded-full transition-all duration-300';
+        tagEl.classList.add('hidden');
+      }
+    }
+
+    // =========================================================================
+    // 9. FORM INTERACTIONS, ACCURACY & SPACED-REPETITION DRILL
+    // =========================================================================
+    function onSessionCategoryChange() {
+      const cat = document.getElementById('sessionCategory').value;
+      const livePanel = document.getElementById('liveGamePanel');
+      const goldenBox = document.getElementById('goldenRulesBox');
+      const drillPanel = document.getElementById('missedDrillPanel');
+
+      const materialSourceWrap = document.getElementById('materialSourceWrapper');
+      const bookMaterialWrap = document.getElementById('bookMaterialWrapper');
+      const bookProgressWrap = document.getElementById('bookProgressWrapper');
+      const sessionTypeWrap = document.getElementById('sessionTypeWrapper');
+      const focusLevelWrap = document.getElementById('focusLevelWrapper');
+
+      if (cat === 'Live Game + Analysis') {
+        livePanel.classList.remove('hidden');
+        goldenBox.classList.remove('hidden');
+        materialSourceWrap.classList.add('hidden');
+        bookMaterialWrap.classList.add('hidden');
+        bookProgressWrap.classList.add('hidden');
+        sessionTypeWrap.classList.add('sm:col-span-2');
+        focusLevelWrap.classList.add('sm:col-span-2');
+        setSessionType('Both');
+        renderGoldenRulesChecklist();
+      } else {
+        livePanel.classList.add('hidden');
+        goldenBox.classList.add('hidden');
+        materialSourceWrap.classList.remove('hidden');
+        bookMaterialWrap.classList.remove('hidden');
+        bookProgressWrap.classList.remove('hidden');
+        sessionTypeWrap.classList.remove('sm:col-span-2');
+        focusLevelWrap.classList.remove('sm:col-span-2');
+      }
+
+      if (cat === 'Missed Problems') {
+        drillPanel.classList.remove('hidden');
+        setSessionType('Practice-based');
+        document.getElementById('bookMaterial').value = 'Missed Problems Database';
+        loadMissedProblemsDrill();
+      } else {
+        drillPanel.classList.add('hidden');
+      }
+
+      updateStartButtonLockState();
+      updateAccuracyUI();
+      updateLiveScorePreview();
+    }
+
+    function setSessionType(type) {
+      currentSessionType = type;
+      const map = { 'Knowledge-based': 'typeKnowledge', 'Practice-based': 'typePractice', 'Both': 'typeBoth' };
+      Object.entries(map).forEach(([k, id]) => {
+        const el = document.getElementById(id);
+        el.className = k === type
+          ? 'pill-active py-2 px-2 text-xs font-bold rounded-xl border transition'
+          : 'pill-inactive py-2 px-2 text-xs font-bold rounded-xl border transition';
+      });
+      updateAccuracyUI();
+      updateLiveScorePreview();
+    }
+
+    function setGameResult(res) {
+      currentGameResult = res;
+      ['Win', 'Draw', 'Loss'].forEach(r => {
+        const btn = document.getElementById(`res${r}`);
+        if (r === res) {
+          const activeColor = r === 'Win' ? 'bg-emerald-600 text-white' : r === 'Loss' ? 'bg-rose-600 text-white' : 'bg-slate-700 text-white';
+          btn.className = `px-3 py-1.5 text-xs font-bold ${activeColor} ${r === 'Draw' ? 'border-x border-slate-300' : ''} transition`;
+        } else {
+          btn.className = `px-3 py-1.5 text-xs font-bold text-slate-600 hover:bg-slate-100 ${r === 'Draw' ? 'border-x border-slate-300' : ''} transition`;
+        }
+      });
+    }
+
+    function updateBookProgress() {
+      const cur = Number(document.getElementById('currentPage').value);
+      const tot = Number(document.getElementById('totalPages').value);
+      const textEl = document.getElementById('bookProgressText');
+      const barEl = document.getElementById('bookProgressBar');
+
+      if (cur > 0 && tot > 0) {
+        const pct = Math.min(100, Math.round((cur / tot) * 1000) / 10);
+        textEl.textContent = `${pct}% (${cur}/${tot} pages)`;
+        barEl.style.width = `${pct}%`;
+      } else {
+        textEl.textContent = '—';
+        barEl.style.width = '0%';
+      }
+    }
+
+    function isFixedAccuracyActive() {
+      const cat = document.getElementById('sessionCategory').value;
+      if (cat === 'Live Game + Analysis') return false; // Uses Checkpoint Score!
+      return FIXED_ACCURACY_CATEGORIES.includes(cat) || currentSessionType === 'Knowledge-based';
+    }
+
+    function onAccuracyInputsChange() {
+      updateAccuracyUI();
+      updateLiveScorePreview();
+    }
+
+    function updateAccuracyUI() {
+      const cat = document.getElementById('sessionCategory').value;
+      const fixed = isFixedAccuracyActive();
+      const notice = document.getElementById('fixedAccuracyNotice');
+      const cpNotice = document.getElementById('checkpointAccuracyNotice');
+      const badge = document.getElementById('accuracyDisplayBadge');
+      const correctVal = document.getElementById('correctProblems').value;
+      const totalVal = document.getElementById('totalProblems').value;
+      const correct = Number(correctVal);
+      const total = Number(totalVal);
+
+      notice.classList.toggle('hidden', !fixed);
+      cpNotice.classList.toggle('hidden', cat !== 'Live Game + Analysis');
+
+      let displayAcc = '—';
+      if (totalVal !== '' && total > 0 && correctVal !== '') {
+        const clampedCorrect = Math.min(correct, total);
+        const pct = Math.round((clampedCorrect / total) * 1000) / 10;
+        displayAcc = `${pct}% (${clampedCorrect}/${total})`;
+      } else if (fixed) {
+        displayAcc = '50% (Fixed)';
+      }
+      badge.textContent = displayAcc;
+
+      // Mandatory missed problem logger for workbook Practice/Both sessions (not Live Game + Analysis or Missed Drill)
+      const missedWrapper = document.getElementById('missedInputsWrapper');
+      const missedList = document.getElementById('missedInputsList');
+      const missedCountLabel = document.getElementById('missedCountLabel');
+
+      const shouldAskMissed =
+        cat !== 'Missed Problems' &&
+        cat !== 'Live Game + Analysis' &&
+        (currentSessionType === 'Practice-based' || currentSessionType === 'Both') &&
+        totalVal !== '' && correctVal !== '' &&
+        total > 0 && correct < total && correct >= 0;
+
+      if (shouldAskMissed) {
+        const wrongCount = Math.min(25, Math.floor(total - correct));
+        missedWrapper.classList.remove('hidden');
+        missedCountLabel.textContent = `${wrongCount} missed problem${wrongCount > 1 ? 's' : ''}`;
+
+        const existingValues = [];
+        missedList.querySelectorAll('.missed-row').forEach(row => {
+          existingValues.push({
+            page: row.querySelector('.missed-page').value,
+            prob: row.querySelector('.missed-prob').value
+          });
+        });
+
+        const defaultPage = document.getElementById('currentPage').value || '';
+        let html = '';
+        for (let i = 0; i < wrongCount; i++) {
+          const prev = existingValues[i] || { page: defaultPage, prob: '' };
+          html += `
+            <div class="missed-row grid grid-cols-12 gap-2 items-center">
+              <span class="col-span-2 text-[11px] font-bold text-rose-700">#${i + 1}</span>
+              <input type="text" value="${escapeHtml(prev.page)}" placeholder="Page No." class="missed-page col-span-5 px-2.5 py-1.5 text-xs bg-white border border-rose-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-rose-500" />
+              <input type="text" value="${escapeHtml(prev.prob)}" placeholder="Problem No. (required)" required class="missed-prob col-span-5 px-2.5 py-1.5 text-xs bg-white border border-rose-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-rose-500" />
+            </div>
+          `;
+        }
+        missedList.innerHTML = html;
+      } else {
+        missedWrapper.classList.add('hidden');
+        missedList.innerHTML = '';
+      }
+    }
+
+    // Missed Problems Spaced-Repetition Drill (Workbooks + Pure Diagram Game Checkpoints)
+    function loadMissedProblemsDrill() {
+      const activePool = missedProblemsDB.filter(item => (item.masteredDates || []).length < 3);
+      document.getElementById('missedDbCountBadge').textContent = `${activePool.length} active`;
+      const listEl = document.getElementById('missedDrillList');
+
+      if (activePool.length === 0) {
+        currentDrillSelection = [];
+        listEl.innerHTML = `<div class="text-xs text-amber-900 bg-white/80 rounded-xl p-4 text-center">No active missed problems yet! Missed workbook puzzles and missed Game Checkpoints will automatically appear here.</div>`;
+        return;
+      }
+
+      const shuffled = activePool.slice().sort(() => Math.random() - 0.5).slice(0, 5);
+      currentDrillSelection = shuffled.map(p => ({ id: p.id, status: null, revealed: false }));
+      renderMissedDrillList();
+    }
+
+    function revealDrillExplanation(id) {
+      const found = currentDrillSelection.find(s => s.id === id);
+      if (found) found.revealed = true;
+      renderMissedDrillList();
+    }
+
+    function markDrillItem(id, status) {
+      const found = currentDrillSelection.find(s => s.id === id);
+      if (found) found.status = status;
+      renderMissedDrillList();
+
+      const answered = currentDrillSelection.filter(s => s.status !== null);
+      const solved = currentDrillSelection.filter(s => s.status === 'correct').length;
+      document.getElementById('correctProblems').value = solved;
+      document.getElementById('totalProblems').value = answered.length;
+      updateAccuracyUI();
+      updateLiveScorePreview();
+    }
+
+    function renderMissedDrillList() {
+      const listEl = document.getElementById('missedDrillList');
+      listEl.innerHTML = currentDrillSelection.map((sel, idx) => {
+        const item = missedProblemsDB.find(p => p.id === sel.id);
+        if (!item) return '';
+        const count = (item.masteredDates || []).length;
+        const okCls = sel.status === 'correct' ? 'bg-emerald-600 text-white border-emerald-600' : 'bg-white text-emerald-700 border-emerald-300 hover:bg-emerald-50';
+        const missCls = sel.status === 'missed' ? 'bg-rose-600 text-white border-rose-600' : 'bg-white text-rose-700 border-rose-300 hover:bg-rose-50';
+
+        // Game Mistake with Built-In Pure Diagram Mode (Zero Engine, Zero Spoilers)
+        if (item.type === 'game' && item.fen) {
+          return `
+            <div class="bg-white rounded-2xl p-4 border border-amber-300 shadow-sm space-y-3">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <span class="text-[10px] font-extrabold uppercase px-2 py-0.5 rounded-full bg-rose-100 text-rose-800">Game Blunder Deck</span>
+                  <span class="text-xs font-extrabold text-navy-800 ml-1.5">${idx + 1}. ${escapeHtml(item.material)} (${escapeHtml(item.moveNumber)})</span>
+                </div>
+                <span class="text-[11px] font-bold text-amber-800">Mastery: ${count}/3 dates</span>
+              </div>
+
+              <div class="flex flex-col sm:flex-row gap-4 items-center sm:items-start">
+                <div class="shrink-0">
+                  ${renderPureDiagramSVG(item.fen, item.userColor || 'White', item.lastMove?.from, item.lastMove?.to)}
+                  <div class="text-[10px] text-center text-slate-500 mt-1 font-semibold">${escapeHtml(item.userColor || 'White')} to move • Pure Diagram</div>
+                </div>
+                <div class="flex-1 space-y-2.5 w-full">
+                  <div class="text-xs font-bold text-navy-800 bg-navy-50 rounded-xl p-2.5 border border-navy-100">
+                    ${escapeHtml(item.question)}
+                  </div>
+
+                  ${!sel.revealed ? `
+                    <button type="button" onclick="revealDrillExplanation('${item.id}')" class="px-3.5 py-2 bg-navy-800 hover:bg-navy-700 text-white text-xs font-bold rounded-xl transition">
+                      👁 Reveal Coach Explanation
+                    </button>
+                  ` : `
+                    <div class="bg-emerald-50/70 border border-emerald-200 rounded-xl p-3 text-xs space-y-1.5">
+                      <div><strong class="text-rose-700">Why ${escapeHtml(item.userMove)} failed:</strong> ${escapeHtml(item.whyItFailed)}</div>
+                      <div><strong class="text-emerald-800">Better approach (${escapeHtml(item.bestMove || 'Stronger plan')}):</strong> ${escapeHtml(item.betterApproach)}</div>
+                      <div class="bg-gold-100/80 rounded-lg px-2 py-1 text-navy-800"><strong>Rule for next time:</strong> ${escapeHtml(item.howToThinkNextTime)}</div>
+                    </div>
+                  `}
+
+                  <div class="flex items-center gap-2 pt-1">
+                    <button type="button" onclick="markDrillItem('${item.id}', 'correct')" class="px-3 py-1.5 text-xs font-bold rounded-xl border transition ${okCls}">✓ Solved Cleanly</button>
+                    <button type="button" onclick="markDrillItem('${item.id}', 'missed')" class="px-3 py-1.5 text-xs font-bold rounded-xl border transition ${missCls}">✕ Still Missed</button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          `;
+        }
+
+        // Standard Workbook Missed Problem
+        return `
+          <div class="bg-white rounded-xl p-3 border border-amber-200 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+            <div>
+              <div class="text-xs font-bold text-navy-800">${idx + 1}. ${escapeHtml(item.material)} — <span class="text-amber-800">Page ${escapeHtml(item.page || '—')}, Prob #${escapeHtml(item.problemNo)}</span></div>
+              <div class="text-[11px] text-slate-500">Mastery: <strong>${count}/3</strong> different dates cleared</div>
+            </div>
+            <div class="flex items-center gap-1.5">
+              <button type="button" onclick="markDrillItem('${item.id}', 'correct')" class="px-3 py-1.5 text-xs font-bold rounded-xl border transition ${okCls}">✓ Solved</button>
+              <button type="button" onclick="markDrillItem('${item.id}', 'missed')" class="px-3 py-1.5 text-xs font-bold rounded-xl border transition ${missCls}">✕ Missed</button>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    // =========================================================================
+    // 10. REPEAT-MISTAKE DETECTOR (LOCAL + GOOGLE SHEET HISTORY)
+    // =========================================================================
+    function findRepeatMistakeHistory(mistakeLabel) {
+      if (!mistakeLabel) return null;
+      const needle = mistakeLabel.toLowerCase().trim();
+      let count = 0;
+      let lastDate = '';
+      let lastTip = '';
+
+      entries.forEach(e => {
+        if (Array.isArray(e.diagnosedMistakes)) {
+          e.diagnosedMistakes.forEach(m => {
+            if ((m.mistake || '').toLowerCase().trim() === needle) {
+              count++;
+              if (!lastDate || e.date > lastDate) {
+                lastDate = e.date;
+                lastTip = m.howToThinkNextTime || '';
+              }
+            }
+          });
+        } else if ((e.keyMistakes || '').toLowerCase().includes(needle)) {
+          count++;
+          if (!lastDate || e.date > lastDate) lastDate = e.date;
+        }
+      });
+
+      // Also check Sheet history not already present locally
+      const localDates = new Set(entries.map(e => e.date));
+      sheetHistoryMistakes.forEach(h => {
+        if (!localDates.has(h.date) && (h.summary || '').toLowerCase().includes(needle)) {
+          count++;
+          if (!lastDate || h.date > lastDate) lastDate = h.date;
+        }
+      });
+
+      return count > 0 ? { count, lastDate, lastTip } : null;
+    }
+
+    // =========================================================================
+    // 11. LIVE GAME + ANALYSIS STUDIO (TIMESTAMP + PRE-ANALYSIS + OTB WALKTHROUGH + 10 MCQs)
+    // =========================================================================
+    function resetLiveAnalysisState() {
+      liveAnalysisState = {
+        freshGameVerified: false,
+        lichessPreAnalyzed: false,
+        reportGenerated: false,
+        gameMeta: null,
+        plies: [],
+        walkthroughChunks: [],
+        checkpoints: [],
+        thinkingWorkout: [],
+        newGoldenRule: '',
+        sourceLabel: ''
+      };
+      document.getElementById('lichessGateAlert').classList.add('hidden');
+      document.getElementById('fetchedGameMeta').classList.add('hidden');
+      document.getElementById('walkthroughWrapper').classList.add('hidden');
+      document.getElementById('thinkingWorkoutWrapper').classList.add('hidden');
+      document.getElementById('generatedGoldenRuleBox').classList.add('hidden');
+      document.getElementById('analyzerStatus').textContent = '';
+      updateLiveGameLockGateUI();
+    }
+
+    function toggleManualPgnBox() {
+      document.getElementById('manualPgnBox').classList.toggle('hidden');
+    }
+
+    function showLichessGateAlert(html) {
+      const box = document.getElementById('lichessGateAlert');
+      box.innerHTML = html;
+      box.classList.remove('hidden');
+    }
+
+    async function fetchAndAnalyzeLatestGame() {
+      const username = config.lichessUser || 'Abhi1990';
+      const statusEl = document.getElementById('analyzerStatus');
+      const btn = document.getElementById('btnFetchAnalyze');
+      document.getElementById('lichessGateAlert').classList.add('hidden');
+
+      btn.disabled = true;
+      btn.classList.add('opacity-60');
+      statusEl.textContent = `Fetching latest game for ${username}...`;
+
+      try {
+        const url = `https://lichess.org/api/games/user/${encodeURIComponent(username)}?max=1&pgnInJson=true&moves=true&evals=true&clocks=true&opening=true`;
+        const res = await fetch(url, { headers: { 'Accept': 'application/x-ndjson' } });
+        if (!res.ok) throw new Error(`Lichess API error (${res.status})`);
+        const ndjson = await res.text();
+        const firstLine = ndjson.trim().split('\n')[0];
+        if (!firstLine) throw new Error('No games found on this Lichess account.');
+
+        const game = JSON.parse(firstLine);
+        const gameUrl = `https://lichess.org/${game.id}`;
+        const gameCreatedAt = Number(game.createdAt) || 0;
+
+        // GATE 1: Verify Lichess game started AFTER Golden Rules checklist timestamp (60s clock buffer)
+        if (timerState.status !== 'idle' && timerState.goldenRulesAckTs) {
+          const bufferMs = 60 * 1000;
+          if (gameCreatedAt > 0 && gameCreatedAt < (timerState.goldenRulesAckTs - bufferMs)) {
+            const gameTimeStr = new Date(gameCreatedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+            const ackTimeStr = new Date(timerState.goldenRulesAckTs).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+            showLichessGateAlert(`
+              <div class="font-extrabold text-amber-900">⏳ Waiting for a Fresh Lichess Game</div>
+              <p>Your latest game on Lichess started at <strong>${gameTimeStr}</strong>, which is before you ticked your Pre-Game Golden Rules at <strong>${ackTimeStr}</strong>.</p>
+              <p>Go play your fresh game on Lichess, click <strong>"Request a computer analysis"</strong> when it ends, and then click Fetch again! <em>(Or paste an OTB club PGN if analyzing an over-the-board game.)</em></p>
+            `);
+            statusEl.textContent = 'Waiting for fresh game...';
+            return;
+          }
+        }
+        liveAnalysisState.freshGameVerified = true;
+
+        // GATE 2: Require Lichess Computer Analysis (Stockfish evals present)
+        const hasEvals = Array.isArray(game.analysis) && game.analysis.length > 0;
+        if (!hasEvals) {
+          showLichessGateAlert(`
+            <div class="font-extrabold text-amber-900">🖥️ Pre-Analysis Required on Lichess First</div>
+            <p>Your latest game is not computer-analyzed on Lichess yet. Pre-analyzing with Stockfish ensures 100% accurate Blunder/Mistake/Inaccuracy checkpoints.</p>
+            <div class="flex flex-wrap items-center gap-2 pt-1">
+              <a href="${gameUrl}" target="_blank" rel="noopener noreferrer" class="px-3.5 py-2 bg-navy-800 hover:bg-navy-700 text-white font-bold rounded-xl transition">
+                Open Game on Lichess ↗
+              </a>
+              <span class="text-[11px] font-semibold">Click <strong>"Request a computer analysis"</strong> → wait ~15s → click Fetch again.</span>
+            </div>
+          `);
+          statusEl.textContent = 'Pre-analyze on Lichess first.';
+          updateLiveGameLockGateUI();
+          return;
+        }
+        liveAnalysisState.lichessPreAnalyzed = true;
+
+        const whiteUser = game?.players?.white?.user?.name || 'White';
+        const blackUser = game?.players?.black?.user?.name || 'Black';
+        const isWhite = whiteUser.toLowerCase() === username.toLowerCase();
+        const userColor = isWhite ? 'White' : 'Black';
+        const opponent = isWhite ? blackUser : whiteUser;
+
+        let result = 'Draw';
+        if (game.winner) {
+          result = (game.winner === 'white' && isWhite) || (game.winner === 'black' && !isWhite) ? 'Win' : 'Loss';
+        }
+        setGameResult(result);
+
+        const openingName = game?.opening?.name || 'Standard Opening';
+        document.getElementById('bookMaterial').value = `Lichess vs ${opponent} (${openingName})`;
+
+        const plies = extractPliesFromGame(game.moves || '', game.pgn || '');
+        liveAnalysisState.plies = plies;
+        liveAnalysisState.gameMeta = { id: game.id, opponent, userColor, result, openingName, url: gameUrl, createdAt: gameCreatedAt };
+
+        renderFetchedGameMeta();
+        statusEl.textContent = 'Generating Grandmaster Walkthrough & Thinking Workout...';
+
+        await buildFullGameAnalysis({
+          pgn: game.pgn || '',
+          movesStr: game.moves || '',
+          plies,
+          userColor,
+          result,
+          openingName,
+          analysis: game.analysis || [],
+          clocks: game.clocks || [],
+          gutCheck: document.getElementById('gutCheckInput').value.trim()
+        });
+      } catch (err) {
+        statusEl.textContent = `Fetch error: ${err.message}. You can paste a PGN manually.`;
+      } finally {
+        btn.disabled = false;
+        btn.classList.remove('opacity-60');
+      }
+    }
+
+    async function analyzeManualPgn() {
+      const pgn = document.getElementById('manualPgnInput').value.trim();
+      if (!pgn) {
+        document.getElementById('analyzerStatus').textContent = 'Please paste a PGN first.';
+        return;
+      }
+      document.getElementById('lichessGateAlert').classList.add('hidden');
+      const username = (config.lichessUser || 'abhi1990').toLowerCase();
+      const userColor = pgn.toLowerCase().includes(`[black "${username}"]`) ? 'Black' : 'White';
+      const plies = extractPliesFromGame('', pgn);
+
+      if (plies.length < 4) {
+        document.getElementById('analyzerStatus').textContent = 'Could not parse valid moves from that PGN.';
+        return;
+      }
+
+      liveAnalysisState.freshGameVerified = true;
+      liveAnalysisState.lichessPreAnalyzed = true;
+      liveAnalysisState.plies = plies;
+      liveAnalysisState.gameMeta = {
+        id: 'OTB',
+        opponent: 'OTB / Manual Opponent',
+        userColor,
+        result: currentGameResult || 'Unknown',
+        openingName: 'Manual / OTB Game',
+        url: ''
+      };
+      if (!document.getElementById('bookMaterial').value.trim()) {
+        document.getElementById('bookMaterial').value = 'OTB / Manual Game Analysis';
+      }
+
+      renderFetchedGameMeta();
+      document.getElementById('analyzerStatus').textContent = 'Generating Grandmaster Walkthrough & Thinking Workout...';
+
+      await buildFullGameAnalysis({
+        pgn,
+        movesStr: plies.map(p => p.san).join(' '),
+        plies,
+        userColor,
+        result: currentGameResult || 'Unknown',
+        openingName: 'Manual / OTB Game',
+        analysis: [],
+        clocks: [],
+        gutCheck: document.getElementById('gutCheckInput').value.trim()
+      });
+    }
+
+    function renderFetchedGameMeta() {
+      const m = liveAnalysisState.gameMeta;
+      if (!m) return;
+      const el = document.getElementById('fetchedGameMeta');
+      el.classList.remove('hidden');
+      el.innerHTML = `
+        <div class="flex flex-wrap items-center gap-2">
+          <span class="font-extrabold text-gold-400">${escapeHtml(m.userColor)} vs ${escapeHtml(m.opponent)}</span>
+          <span class="text-slate-500">|</span>
+          <span class="font-bold px-2 py-0.5 rounded-full ${m.result === 'Win' ? 'bg-emerald-500/20 text-emerald-300' : m.result === 'Loss' ? 'bg-rose-500/20 text-rose-300' : 'bg-white/10 text-slate-200'}">${escapeHtml(m.result)}</span>
+          <span class="text-slate-500">|</span>
+          <span class="text-slate-300">${escapeHtml(m.openingName)} (${liveAnalysisState.plies.length} plies)</span>
+        </div>
+        ${m.url ? `<a href="${m.url}" target="_blank" rel="noopener noreferrer" class="text-gold-400 hover:underline font-bold">Lichess Game ↗</a>` : `<span class="text-slate-400 font-semibold">OTB / Manual PGN</span>`}
+      `;
+    }
+
+    // Extract key user errors directly from Lichess Stockfish evals so Gemini & fallback align 100% with truth
+    function extractLichessUserErrors(plies, analysis, userColor) {
+      const isWhite = userColor === 'White';
+      const errors = [];
+      if (!Array.isArray(analysis) || analysis.length === 0) return errors;
+
+      for (let i = 0; i < Math.min(plies.length, analysis.length); i++) {
+        const isUsersPly = isWhite ? (i % 2 === 0) : (i % 2 === 1);
+        if (!isUsersPly) continue;
+
+        const a = analysis[i];
+        const prevEval = i > 0 ? (analysis[i - 1]?.eval ?? 0) : 20;
+        const currEval = a?.eval ?? prevEval;
+        const drop = isWhite ? (prevEval - currEval) : (currEval - prevEval);
+        const judgment = a?.judgment?.name || '';
+
+        if (['Blunder', 'Mistake', 'Inaccuracy'].includes(judgment) || drop >= 130) {
+          const severity = judgment || (drop >= 280 ? 'Blunder' : drop >= 160 ? 'Mistake' : 'Inaccuracy');
+          errors.push({
+            ply: i + 1,
+            moveNumber: `${Math.floor(i / 2) + 1}${isWhite ? '.' : '...'}`,
+            userMove: plies[i].san,
+            severity,
+            bestMove: a?.best || '',
+            drop: Math.round(drop)
+          });
+        }
+      }
+      errors.sort((a, b) => {
+        const rank = { Blunder: 3, Mistake: 2, Inaccuracy: 1 };
+        return (rank[b.severity] - rank[a.severity]) || (b.drop - a.drop);
+      });
+      return errors.slice(0, 5);
+    }
+
+    // Extract notable clock spends from Lichess clocks array (centiseconds)
+    function extractClockNotes(plies, clocks, userColor) {
+      const isWhite = userColor === 'White';
+      const spends = [];
+      if (!Array.isArray(clocks) || clocks.length < 4) return spends;
+
+      for (let i = 2; i < Math.min(plies.length, clocks.length); i++) {
+        const isUsersPly = isWhite ? (i % 2 === 0) : (i % 2 === 1);
+        if (!isUsersPly) continue;
+        const prevClock = clocks[i - 2];
+        const currClock = clocks[i];
+        if (typeof prevClock === 'number' && typeof currClock === 'number') {
+          const spentSec = Math.round((prevClock - currClock) / 100);
+          if (spentSec >= 60) {
+            spends.push({ ply: i + 1, moveNumber: `Move ${plies[i].moveNum}`, san: plies[i].san, spentSec });
+          }
+        }
+      }
+      return spends.sort((a, b) => b.spentSec - a.spentSec).slice(0, 3);
+    }
+
+    async function buildFullGameAnalysis(ctx) {
+      const lichessErrors = extractLichessUserErrors(ctx.plies, ctx.analysis, ctx.userColor);
+      const clockNotes = extractClockNotes(ctx.plies, ctx.clocks, ctx.userColor);
+
+      let report = null;
+      let sourceLabel = '';
+
+      try {
+        report = await generateFullGameReportWithGemini({ ...ctx, lichessErrors, clockNotes });
+        sourceLabel = 'Grandmaster Coach Report (Gemini @chess + Stockfish Truth)';
+      } catch {
+        report = generateFallbackGameReport({ ...ctx, lichessErrors, clockNotes });
+        sourceLabel = 'Grandmaster Coach Report (Lichess Engine + Coach Rules Fallback)';
+      }
+
+      // Hydrate exact FEN & lastMove onto every Checkpoint and Thinking Workout MCQ
+      const hydratedCheckpoints = (report.criticalCheckpoints || []).slice(0, 5).map((cp, idx) => {
+        const plyIdx = Math.max(0, Math.min(ctx.plies.length - 1, (Number(cp.ply) || 1) - 1));
+        const plyObj = ctx.plies[plyIdx] || {};
+        const repeatInfo = findRepeatMistakeHistory(cp.mistake);
+        return {
+          ...cp,
+          id: generateId(`cp${idx}`),
+          ply: plyIdx + 1,
+          moveNumber: cp.moveNumber || `Move ${plyObj.moveNum || 1}`,
+          userMove: cp.userMove || plyObj.san || '?',
+          severity: ['Blunder', 'Mistake', 'Inaccuracy'].includes(cp.severity) ? cp.severity : 'Mistake',
+          fen: plyObj.fenBefore || 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1',
+          lastMove: { from: plyObj.prevFrom, to: plyObj.prevTo },
+          userColor: ctx.userColor,
+          repeatInfo,
+          studentAnswer: '',
+          graded: false,
+          passed: false,
+          matchPercent: 0,
+          coachFeedback: ''
+        };
+      });
+
+      const hydratedWorkout = (report.thinkingWorkout || []).slice(0, 10).map((q, idx) => {
+        const plyIdx = Math.max(0, Math.min(ctx.plies.length - 1, (Number(q.ply) || 1) - 1));
+        const plyObj = ctx.plies[plyIdx] || {};
+        return {
+          ...q,
+          id: generateId(`mcq${idx}`),
+          ply: plyIdx + 1,
+          moveNumber: q.moveNumber || `Move ${plyObj.moveNum || 1}`,
+          fen: plyObj.fenBefore || 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1',
+          lastMove: { from: plyObj.prevFrom, to: plyObj.prevTo },
+          userColor: ctx.userColor,
+          options: Array.isArray(q.options) && q.options.length >= 2 ? q.options.slice(0, 4) : ['Develop an inactive piece', 'Check opponent threats first', 'Improve king safety'],
+          correctIndex: Math.max(0, Math.min((q.options?.length || 3) - 1, Number(q.correctIndex) || 0)),
+          selectedIndex: null
+        };
+      });
+
+      // Build walkthrough chunks sorted by ply so user plays over the board smoothly and pauses at checkpoints
+      const sortedCps = hydratedCheckpoints.slice().sort((a, b) => a.ply - b.ply);
+      const chunks = buildInterleavedWalkthrough(ctx.plies, sortedCps, report.walkthroughChunks || []);
+
+      liveAnalysisState.checkpoints = sortedCps;
+      liveAnalysisState.thinkingWorkout = hydratedWorkout;
+      liveAnalysisState.walkthroughChunks = chunks;
+      liveAnalysisState.newGoldenRule = report.goldenRule || 'Take a calm breath before every move, develop your pieces, and ask what your opponent threatens.';
+      liveAnalysisState.sourceLabel = sourceLabel;
+      liveAnalysisState.reportGenerated = true;
+
+      document.getElementById('analyzerStatus').textContent = `${sourceLabel} ✓`;
+      renderWalkthroughAndWorkout();
+      updateCheckpointAccuracyToForm();
+      updateLiveGameLockGateUI();
+    }
+
+    function buildInterleavedWalkthrough(plies, sortedCheckpoints, aiChunks) {
+      const totalPlies = plies.length;
+      const items = [];
+      let cursor = 1;
+
+      function sliceMovesText(startPly, endPly) {
+        if (startPly > endPly) return '';
+        let out = [];
+        for (let p = startPly; p <= endPly; p++) {
+          const obj = plies[p - 1];
+          if (!obj) continue;
+          if (obj.side === 'White') out.push(`${obj.moveNum}. ${obj.san}`);
+          else if (p === startPly) out.push(`${obj.moveNum}... ${obj.san}`);
+          else out.push(obj.san);
+        }
+        return out.join(' ');
+      }
+
+      sortedCheckpoints.forEach((cp, cpIdx) => {
+        if (cp.ply > cursor) {
+          const aiNote = aiChunks[cpIdx]?.summary || `Play moves ${Math.ceil(cursor / 2)}–${Math.ceil((cp.ply - 1) / 2)} on your board and notice how the pieces coordinate leading into this turning point.`;
+          items.push({
+            type: 'chunk',
+            title: `Moves ${Math.ceil(cursor / 2)}–${Math.ceil((cp.ply - 1) / 2)}`,
+            movesText: sliceMovesText(cursor, cp.ply - 1),
+            commentary: aiNote
+          });
+        }
+        items.push({ type: 'checkpoint', checkpointId: cp.id });
+        cursor = cp.ply + 1;
+      });
+
+      if (cursor <= totalPlies) {
+        const finalNote = aiChunks[sortedCheckpoints.length]?.summary || 'Play out the final moves on your board and observe how the decisive moments shaped the ending.';
+        items.push({
+          type: 'chunk',
+          title: `Moves ${Math.ceil(cursor / 2)}–${Math.ceil(totalPlies / 2)} (Finish)`,
+          movesText: sliceMovesText(cursor, totalPlies),
+          commentary: finalNote
+        });
+      }
+      return items;
+    }
+
+    async function callGeminiJSON(systemPrompt, userPrompt, responseSchema) {
+      const apiKey = config.geminiKey || '';
+      const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash-preview:generateContent?key=${apiKey}`;
+
+      const payload = {
+        contents: [{ parts: [{ text: userPrompt }] }],
+        systemInstruction: { parts: [{ text: systemPrompt }] },
+        generationConfig: {
+          responseMimeType: 'application/json',
+          responseSchema
+        }
+      };
+
+      const delays = [1000, 2000, 4000];
+      let lastErr = null;
+      for (let i = 0; i < delays.length; i++) {
+        try {
+          const res = await fetch(apiUrl, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(payload)
+          });
+          if (!res.ok) throw new Error(`HTTP ${res.status}`);
+          const data = await res.json();
+          const text = data?.candidates?.[0]?.content?.parts?.[0]?.text;
+          if (!text) throw new Error('Empty response');
+          return JSON.parse(text);
+        } catch (err) {
+          lastErr = err;
+          if (i < delays.length - 1) await new Promise(r => setTimeout(r, delays[i]));
+        }
+      }
+      throw lastErr || new Error('Gemini unavailable');
+    }
+
+    async function generateFullGameReportWithGemini({ plies, userColor, result, openingName, lichessErrors, clockNotes, gutCheck }) {
+      const compactMoves = plies.map(p => `${p.ply}:${p.moveNum}${p.side === 'White' ? '.' : '...'}${p.san}`).join(' ');
+      const systemPrompt = `You are a warm, patient, yet firm Grandmaster Chess Coach mentoring a ~1530 Lichess Rapid student.
+Use the @chess scan method (Checkmate -> Check -> Capture -> Fork/Pin/Skewer -> Hanging Piece -> King Safety -> Piece Activity/Trades -> Plan), plus ChessDotes, GM Illingworth's 3-step method, and TheChessWorld's diagnostic questions.
+STRICT RULES:
+1. Plain, everyday human language — NO dense engine lines or jargon.
+2. criticalCheckpoints: Return 2 to 5 critical mistakes made by the student (${userColor}). Prioritize the Stockfish-flagged errors provided. Map each strictly to an exact Category, Level, and Mistake from the taxonomy below. Clearly label severity as "Blunder", "Mistake", or "Inaccuracy". Explain whyItFailed, betterApproach (including good trade vs bad trade logic if relevant), coreHumanReason (short plain-English core logic), and howToThinkNextTime.
+3. thinkingWorkout: Build between 6 and 10 (maximum 10) personalized multiple-choice questions across the student's turns in the game (using exact 1-based ply numbers where ${userColor} is to move!). Cover diverse practical themes: forcing checkmates/3-move tactics, passive position ("Develop or attack?"), under fire ("Defend or counter-attack?"), piece trades, endgame conversion, and clock habits (reference the provided slow moves if any!). Each question has 3-4 clear multiple-choice options and a plain-English explanation.
+4. goldenRule: Return ONE plain-English pre-game reminder for their next game — strictly NO chess notation (no "Nf3" or "e5"), human coach speech like: "Develop your pieces, castle early, and pause to ask what your opponent threatens in the middlegame because you rushed past that today."
+Taxonomy:
+${CHESS_TAXONOMY.join('\n')}`;
+
+      const userPrompt = `Student Color: ${userColor} | Result: ${result} | Opening: ${openingName}
+Student's 1-Line Gut Check: ${gutCheck || '(None given)'}
+Stockfish-Flagged Errors (use these exact 1-based plies for criticalCheckpoints when available):
+${JSON.stringify(lichessErrors)}
+Notable Slow Clock Moves:
+${JSON.stringify(clockNotes)}
+Indexed Game Moves (ply:move):
+${compactMoves.slice(0, 5000)}`;
+
+      const schema = {
+        type: 'OBJECT',
+        properties: {
+          goldenRule: { type: 'STRING' },
+          walkthroughChunks: {
+            type: 'ARRAY',
+            items: {
+              type: 'OBJECT',
+              properties: { summary: { type: 'STRING' } },
+              required: ['summary']
+            }
+          },
+          criticalCheckpoints: {
+            type: 'ARRAY',
+            items: {
+              type: 'OBJECT',
+              properties: {
+                ply: { type: 'INTEGER' },
+                moveNumber: { type: 'STRING' },
+                userMove: { type: 'STRING' },
+                severity: { type: 'STRING' },
+                bestMove: { type: 'STRING' },
+                category: { type: 'STRING' },
+                level: { type: 'STRING' },
+                mistake: { type: 'STRING' },
+                coreHumanReason: { type: 'STRING' },
+                whyItFailed: { type: 'STRING' },
+                betterApproach: { type: 'STRING' },
+                howToThinkNextTime: { type: 'STRING' }
+              },
+              required: ['ply', 'moveNumber', 'userMove', 'severity', 'bestMove', 'category', 'level', 'mistake', 'coreHumanReason', 'whyItFailed', 'betterApproach', 'howToThinkNextTime']
+            }
+          },
+          thinkingWorkout: {
+            type: 'ARRAY',
+            items: {
+              type: 'OBJECT',
+              properties: {
+                ply: { type: 'INTEGER' },
+                moveNumber: { type: 'STRING' },
+                topic: { type: 'STRING' },
+                question: { type: 'STRING' },
+                options: { type: 'ARRAY', items: { type: 'STRING' } },
+                correctIndex: { type: 'INTEGER' },
+                explanation: { type: 'STRING' }
+              },
+              required: ['ply', 'moveNumber', 'topic', 'question', 'options', 'correctIndex', 'explanation']
+            }
+          }
+        },
+        required: ['goldenRule', 'walkthroughChunks', 'criticalCheckpoints', 'thinkingWorkout']
+      };
+
+      return await callGeminiJSON(systemPrompt, userPrompt, schema);
+    }
+
+    function generateFallbackGameReport({ plies, userColor, lichessErrors, clockNotes }) {
+      const isWhite = userColor === 'White';
+      const userPlies = plies.filter(p => p.side === userColor);
+
+      let cps = lichessErrors.slice(0, 4).map(err => {
+        const isOpening = err.ply <= 20;
+        const isEndgame = err.ply >= 65;
+        return {
+          ply: err.ply,
+          moveNumber: `Move ${Math.ceil(err.ply / 2)}`,
+          userMove: err.userMove,
+          severity: err.severity,
+          bestMove: err.bestMove || 'a safer developing or defensive move',
+          category: isOpening ? 'Opening' : isEndgame ? 'Endgame' : 'Tactical / Blunders',
+          level: err.severity === 'Blunder' ? 'Beginner' : 'Novice',
+          mistake: isOpening
+            ? 'Violating basic opening principles (slow development, blocking own pieces)'
+            : isEndgame
+              ? 'Failing to convert winning positions due to loss of concentration'
+              : (err.severity === 'Blunder' ? 'Hanging pieces for free' : 'Failing to do a quick safety scan before moving'),
+          coreHumanReason: 'The move left a piece or key square unprotected and allowed the opponent a strong forcing reply.',
+          whyItFailed: `Playing ${err.userMove} created an evaluation drop because it overlooked your opponent's immediate threat or left a piece loose.`,
+          betterApproach: `Choosing ${err.bestMove || 'a solid protective move'} kept your pieces coordinated and denied your opponent easy counterplay.`,
+          howToThinkNextTime: 'Before touching your piece, pause two seconds and check your opponent\'s checks, captures, and threats.'
+        };
+      });
+
+      if (cps.length === 0 && userPlies.length >= 2) {
+        const midPly = userPlies[Math.floor(userPlies.length * 0.45)] || userPlies[0];
+        const latePly = userPlies[Math.floor(userPlies.length * 0.75)] || userPlies[userPlies.length - 1];
+        cps = [midPly, latePly].map(p => ({
+          ply: p.ply,
+          moveNumber: `Move ${p.moveNum}`,
+          userMove: p.san,
+          severity: 'Mistake',
+          bestMove: 'an active central or defensive move',
+          category: 'Middlegame / Strategy',
+          level: 'Intermediate',
+          mistake: 'Drifting aimlessly without a clear plan',
+          coreHumanReason: 'The move did not address the opponent\'s threat or improve the least active piece.',
+          whyItFailed: `Around Move ${p.moveNum}, playing ${p.san} missed a chance to tighten piece safety and take control of the center.`,
+          betterApproach: 'Find your least active piece and place it on a safe, active square while keeping your king protected.',
+          howToThinkNextTime: 'When no immediate tactic exists, ask: "What is my opponent planning, and which of my pieces is sleeping?"'
+        }));
+      }
+
+      // Build up to 8-10 fallback Thinking-Process MCQs spread across the game
+      const workout = [];
+      const templates = [
+        {
+          topic: 'Opening Principles',
+          q: 'In this early phase, what is your #1 priority before launching any side attack?',
+          options: ['Develop minor pieces, fight for the center, and castle safely', 'Push flank pawns to chase opponent pieces immediately', 'Bring the queen out early to grab a pawn'],
+          correctIndex: 0,
+          exp: 'Rapid development and king safety give your pieces the teamwork needed to support any middlegame attack.'
+        },
+        {
+          topic: 'Safety Scan (@chess)',
+          q: 'Before committing to your move here, what should you scan first?',
+          options: ['Only my own attacking ideas', 'Opponent checks, captures, forks/pins, and undefended pieces', 'How many pawns are left on the board'],
+          correctIndex: 1,
+          exp: 'Running the quick safety scan (checks, captures, threats, hanging pieces) eliminates the majority of rapid-game blunders.'
+        },
+        {
+          topic: 'Passive Position — Plan',
+          q: 'When the position feels quiet or slightly passive here, what is the healthiest grandmaster instinct?',
+          options: ['Launch a reckless sacrifice without support', 'Improve your worst-placed piece and fight for central squares', 'Shuffle pieces back and forth waiting for a blunder'],
+          correctIndex: 1,
+          exp: 'Improving your least active piece builds lasting pressure without weakening your own king.'
+        },
+        {
+          topic: 'Good Trade vs Bad Trade',
+          q: 'Before offering or accepting a piece trade in this position, what is the golden question?',
+          options: ['Always trade whenever possible to simplify', 'Whose remaining pieces become stronger and who gains open files after the trade?', 'Never trade pieces under any circumstance'],
+          correctIndex: 1,
+          exp: 'A good trade removes your opponent\'s active piece or improves your own structure; a bad trade activates their pieces for free.'
+        },
+        {
+          topic: 'Defend vs Counter-Attack',
+          q: 'When your opponent starts building pressure toward your side, how should you decide between defending and counter-attacking?',
+          options: ['Check if their threat is immediate first; neutralize direct threats, then strike back in the center', 'Ignore their attack completely and hope yours lands first', 'Retreat every piece to the back rank'],
+          correctIndex: 0,
+          exp: 'Always respect forcing threats first—once your king and pieces are safe, central counterplay is the strongest antidote to a flank attack.'
+        },
+        {
+          topic: 'Calculation Discipline',
+          q: 'In sharp tactical moments like this, what is the most common calculation mistake?',
+          options: ['Calculating one move too deep', 'Stopping calculation right after your own move without checking the opponent\'s best reply', 'Looking at checks first'],
+          correctIndex: 1,
+          exp: 'Always visualize one ply deeper: ask what your opponent\'s most annoying check, capture, or counter-threat is after your move.'
+        },
+        {
+          topic: 'King Safety',
+          q: 'Looking at both kings here, which habit keeps your king safest?',
+          options: ['Keep the pawn shield intact unless there is a concrete reason to push', 'Push all three pawns in front of the castled king to gain space', 'Leave the king in the center while opening central files'],
+          correctIndex: 0,
+          exp: 'Every pawn push in front of your king creates permanent dark or light-square holes that opponent pieces can invade.'
+        },
+        {
+          topic: 'Endgame Mindset',
+          q: 'As pieces come off the board in this stage, which piece suddenly becomes a fighting weapon?',
+          options: ['Keep the king hidden in the corner', 'Activate your king toward the center and support passed pawns', 'Push flank pawns randomly without the king'],
+          correctIndex: 1,
+          exp: 'In the endgame, an active central king is worth roughly a minor piece and decides pawn races.'
+        }
+      ];
+
+      // Add clock-management questions if Lichess recorded slow moves
+      clockNotes.forEach(cn => {
+        workout.push({
+          ply: cn.ply,
+          moveNumber: cn.moveNumber,
+          topic: 'Clock & Practical Habits',
+          question: `You spent ${Math.floor(cn.spentSec / 60)}m ${cn.spentSec % 60}s thinking before ${cn.san}. When you notice yourself burning minutes on a practical choice, what is the best habit?`,
+          options: [
+            'Compare 2–3 candidate moves, verify safety, and commit before entering time trouble',
+            'Keep recalculating the same line five times until under 1 minute',
+            'Play instantly without checking threats to save time'
+          ],
+          correctIndex: 0,
+          explanation: 'In 15+10 Rapid, burning 2–3 minutes on a non-critical move steals thinking time from the decisive tactical moments later.'
+        });
+      });
+
+      const step = Math.max(1, Math.floor(userPlies.length / templates.length));
+      templates.forEach((tpl, idx) => {
+        if (workout.length >= 10) return;
+        const p = userPlies[Math.min(userPlies.length - 1, idx * step)] || plies[0];
+        if (!p) return;
+        workout.push({
+          ply: p.ply,
+          moveNumber: `Move ${p.moveNum}`,
+          topic: tpl.topic,
+          question: tpl.q,
+          options: tpl.options,
+          correctIndex: tpl.correctIndex,
+          explanation: tpl.exp
+        });
+      });
+
+      return {
+        goldenRule: 'Develop your pieces smoothly, castle early, and pause two seconds to check what your opponent threatens before every move.',
+        walkthroughChunks: [],
+        criticalCheckpoints: cps,
+        thinkingWorkout: workout.slice(0, 10)
+      };
+    }
+
+    // =========================================================================
+    // 12. RENDER WALKTHROUGH, WRITTEN CHECKPOINT GRADER (≥50%) & 10-MCQ WORKOUT
+    // =========================================================================
+    function renderWalkthroughAndWorkout() {
+      document.getElementById('walkthroughWrapper').classList.remove('hidden');
+      const container = document.getElementById('walkthroughContainer');
+
+      container.innerHTML = liveAnalysisState.walkthroughChunks.map(item => {
+        if (item.type === 'chunk') {
+          return `
+            <div class="bg-slate-50 rounded-xl p-3.5 border border-slate-200 space-y-1.5">
+              <div class="text-xs font-extrabold text-navy-800">📖 Over-the-Board Stretch: ${escapeHtml(item.title)}</div>
+              <div class="text-xs font-mono bg-white px-3 py-2 rounded-lg border border-slate-200 text-navy-900 leading-relaxed">${escapeHtml(item.movesText)}</div>
+              <p class="text-xs text-slate-600 leading-relaxed">${escapeHtml(item.commentary)}</p>
+            </div>
+          `;
+        }
+
+        const cp = liveAnalysisState.checkpoints.find(c => c.id === item.checkpointId);
+        if (!cp) return '';
+
+        const sevBadge = cp.severity === 'Blunder'
+          ? 'bg-rose-600 text-white'
+          : cp.severity === 'Mistake'
+            ? 'bg-amber-500 text-white'
+            : 'bg-sky-600 text-white';
+
+        return `
+          <div class="bg-white rounded-2xl p-4 border-2 ${cp.graded ? (cp.passed ? 'border-emerald-400' : 'border-rose-300') : 'border-gold-500'} shadow-sm space-y-3">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div class="flex flex-wrap items-center gap-2">
+                <span class="text-[11px] font-extrabold uppercase px-2.5 py-0.5 rounded-full ${sevBadge}">${escapeHtml(cp.severity)}</span>
+                <span class="text-xs font-extrabold text-navy-800">STOP & STUDY ON BOARD — ${escapeHtml(cp.moveNumber)} (You played ${escapeHtml(cp.userMove)})</span>
+              </div>
+              <span class="text-[11px] font-bold text-slate-500">${escapeHtml(cp.category)} • ${escapeHtml(cp.level)}</span>
+            </div>
+
+            ${cp.repeatInfo ? `
+              <div class="bg-rose-50 border border-rose-300 rounded-xl p-2.5 text-xs text-rose-900 flex items-start gap-2">
+                <span class="text-base">🔁</span>
+                <div>
+                  <strong>Repeat Pattern Alert:</strong> You made this exact mistake (<em>${escapeHtml(cp.mistake)}</em>) <strong>${cp.repeatInfo.count} time${cp.repeatInfo.count > 1 ? 's' : ''} before</strong>${cp.repeatInfo.lastDate ? ` (last on ${escapeHtml(cp.repeatInfo.lastDate)})` : ''}.
+                  ${cp.repeatInfo.lastTip ? `<div class="mt-0.5 text-rose-800"><strong>Try solving it using your rule:</strong> ${escapeHtml(cp.repeatInfo.lastTip)}</div>` : ''}
+                </div>
+              </div>
+            ` : ''}
+
+            <div class="flex flex-col md:flex-row gap-4 items-center md:items-start">
+              <div class="shrink-0">
+                ${renderPureDiagramSVG(cp.fen, cp.userColor, cp.lastMove?.from, cp.lastMove?.to)}
+                <div class="text-[10px] text-center text-slate-500 mt-1 font-semibold">Position before your ${escapeHtml(cp.moveNumber)} • Pure Diagram (${escapeHtml(cp.userColor)} view)</div>
+              </div>
+
+              <div class="flex-1 w-full space-y-2.5">
+                <div class="bg-navy-50 rounded-xl p-3 border border-navy-100 text-xs font-bold text-navy-800">
+                  Coach asks: "Why was <span class="text-rose-700">${escapeHtml(cp.userMove)}</span> a ${escapeHtml(cp.severity.toLowerCase())}, and what move or plan would have worked instead?"
+                </div>
+
+                ${!cp.graded ? `
+                  <textarea id="cpInput_${cp.id}" rows="3" placeholder="Explain in your own plain human words (no engine notation needed)..." class="w-full px-3 py-2 text-xs border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-navy-800">${escapeHtml(cp.studentAnswer || '')}</textarea>
+                  <div class="flex flex-wrap items-center gap-2">
+                    <button type="button" id="cpBtn_${cp.id}" onclick="submitCheckpointAnswer('${cp.id}')" class="px-4 py-2 bg-navy-800 hover:bg-navy-700 text-white text-xs font-bold rounded-xl transition">
+                      Submit My Answer for Coach Grading
+                    </button>
+                    <span id="cpStatus_${cp.id}" class="text-[11px] font-semibold text-navy-700"></span>
+                  </div>
+                ` : `
+                  <div class="text-xs bg-slate-50 rounded-xl p-2.5 border border-slate-200">
+                    <span class="font-bold text-slate-500">Your explanation:</span> "${escapeHtml(cp.studentAnswer)}"
+                  </div>
+
+                  <div class="rounded-xl p-3 border text-xs space-y-1.5 ${cp.passed ? 'bg-emerald-50 border-emerald-300' : 'bg-amber-50 border-amber-300'}">
+                    <div class="font-extrabold ${cp.passed ? 'text-emerald-800' : 'text-amber-900'}">
+                      ${cp.passed ? `✅ Correctly Analyzed (${cp.matchPercent}% human logic match!)` : `💡 Well tried! (${cp.matchPercent}% match — Saved to Missed Problems Deck for 3-Date Mastery)`}
+                    </div>
+                    ${cp.coachFeedback ? `<p class="text-slate-800">${escapeHtml(cp.coachFeedback)}</p>` : ''}
+                    <div class="pt-1 space-y-1 border-t border-black/10">
+                      <p><strong class="text-rose-800">Mistake Type:</strong> ${escapeHtml(cp.mistake)}</p>
+                      <p><strong class="text-rose-700">Why ${escapeHtml(cp.userMove)} was bad:</strong> ${escapeHtml(cp.whyItFailed)}</p>
+                      <p><strong class="text-emerald-800">Better move (${escapeHtml(cp.bestMove)}) & why:</strong> ${escapeHtml(cp.betterApproach)}</p>
+                      <p class="bg-gold-100/90 rounded-lg px-2.5 py-1.5 text-navy-900"><strong>How to deal with this in the future:</strong> ${escapeHtml(cp.howToThinkNextTime)}</p>
+                    </div>
+                  </div>
+                `}
+              </div>
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      // Render Layer B: Thinking-Process Workout (Up to 10 Pure Diagram MCQs)
+      const workoutWrap = document.getElementById('thinkingWorkoutWrapper');
+      const workoutList = document.getElementById('thinkingWorkoutList');
+      if (liveAnalysisState.thinkingWorkout.length > 0) {
+        workoutWrap.classList.remove('hidden');
+        document.getElementById('workoutCountPill').textContent = `${liveAnalysisState.thinkingWorkout.length} Questions`;
+
+        workoutList.innerHTML = liveAnalysisState.thinkingWorkout.map((q, idx) => {
+          const answered = q.selectedIndex !== null && q.selectedIndex !== undefined;
+          const isCorrect = answered && q.selectedIndex === q.correctIndex;
+          return `
+            <div class="bg-slate-50 rounded-2xl p-4 border ${answered ? (isCorrect ? 'border-emerald-300 bg-emerald-50/30' : 'border-amber-300 bg-amber-50/30') : 'border-slate-200'} space-y-3">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <span class="text-xs font-extrabold text-navy-800">Q${idx + 1}. ${escapeHtml(q.topic)} <span class="text-slate-400">•</span> ${escapeHtml(q.moveNumber)}</span>
+                ${answered ? `<span class="text-[11px] font-extrabold ${isCorrect ? 'text-emerald-700' : 'text-amber-800'}">${isCorrect ? '✓ Spot On!' : '💡 Lesson Learned'}</span>` : `<span class="text-[11px] font-semibold text-slate-400">Click an option</span>`}
+              </div>
+
+              <div class="flex flex-col md:flex-row gap-4 items-center md:items-start">
+                <div class="shrink-0">
+                  ${renderPureDiagramSVG(q.fen, q.userColor, q.lastMove?.from, q.lastMove?.to)}
+                  <div class="text-[10px] text-center text-slate-500 mt-1 font-semibold">${escapeHtml(q.moveNumber)} • Pure Diagram</div>
+                </div>
+                <div class="flex-1 w-full space-y-2">
+                  <div class="text-xs font-bold text-navy-900 leading-relaxed">${escapeHtml(q.question)}</div>
+                  <div class="space-y-1.5">
+                    ${q.options.map((opt, oIdx) => {
+                      let cls = 'bg-white hover:bg-navy-50 text-navy-800 border-slate-300';
+                      if (answered) {
+                        if (oIdx === q.correctIndex) cls = 'bg-emerald-600 text-white border-emerald-600 font-bold';
+                        else if (oIdx === q.selectedIndex) cls = 'bg-rose-100 text-rose-900 border-rose-400';
+                        else cls = 'bg-white/60 text-slate-400 border-slate-200';
+                      }
+                      return `
+                        <button type="button" ${answered ? 'disabled' : ''} onclick="answerThinkingMcq('${q.id}', ${oIdx})" class="w-full text-left px-3 py-2 text-xs rounded-xl border transition ${cls}">
+                          <span class="font-bold mr-1.5">${String.fromCharCode(65 + oIdx)}.</span> ${escapeHtml(opt)}
+                        </button>
+                      `;
+                    }).join('')}
+                  </div>
+                  ${answered ? `
+                    <div class="mt-2 bg-white rounded-xl p-2.5 border border-slate-200 text-xs text-slate-700 leading-relaxed">
+                      <strong class="text-navy-800">Coach Explanation:</strong> ${escapeHtml(q.explanation)}
+                    </div>
+                  ` : ''}
+                </div>
+              </div>
+            </div>
+          `;
+        }).join('');
+      } else {
+        workoutWrap.classList.add('hidden');
+      }
+
+      // Render Generated Golden Rule preview once complete
+      const grBox = document.getElementById('generatedGoldenRuleBox');
+      if (isLiveGameAnalysisComplete() && liveAnalysisState.newGoldenRule) {
+        grBox.classList.remove('hidden');
+        grBox.innerHTML = `<strong>📜 New Pre-Game Golden Rule Unlocked for Your Next Game:</strong> "${escapeHtml(liveAnalysisState.newGoldenRule)}"`;
+      } else {
+        grBox.classList.add('hidden');
+      }
+
+      updateProgressBadges();
+    }
+
+    function updateProgressBadges() {
+      const totalCp = liveAnalysisState.checkpoints.length;
+      const gradedCp = liveAnalysisState.checkpoints.filter(c => c.graded).length;
+      const passedCp = liveAnalysisState.checkpoints.filter(c => c.passed).length;
+      document.getElementById('checkpointScoreBadge').textContent = `${gradedCp}/${totalCp} graded (${passedCp} right)`;
+
+      const totalMcq = liveAnalysisState.thinkingWorkout.length;
+      const doneMcq = liveAnalysisState.thinkingWorkout.filter(q => q.selectedIndex !== null && q.selectedIndex !== undefined).length;
+      document.getElementById('mcqProgressBadge').textContent = `${doneMcq} / ${totalMcq} answered`;
+    }
+
+    function updateCheckpointAccuracyToForm() {
+      if (document.getElementById('sessionCategory').value !== 'Live Game + Analysis') return;
+      const graded = liveAnalysisState.checkpoints.filter(c => c.graded);
+      const passed = graded.filter(c => c.passed).length;
+      if (graded.length > 0) {
+        document.getElementById('correctProblems').value = passed;
+        document.getElementById('totalProblems').value = liveAnalysisState.checkpoints.length;
+        updateAccuracyUI();
+        updateLiveScorePreview();
+      }
+    }
+
+    async function submitCheckpointAnswer(cpId) {
+      const cp = liveAnalysisState.checkpoints.find(c => c.id === cpId);
+      if (!cp) return;
+      const inputEl = document.getElementById(`cpInput_${cpId}`);
+      const statusEl = document.getElementById(`cpStatus_${cpId}`);
+      const btnEl = document.getElementById(`cpBtn_${cpId}`);
+      const studentAnswer = (inputEl?.value || '').trim();
+
+      if (studentAnswer.length < 4) {
+        statusEl.textContent = 'Write at least a short sentence of your own reasoning first.';
+        return;
+      }
+
+      cp.studentAnswer = studentAnswer;
+      btnEl.disabled = true;
+      btnEl.classList.add('opacity-60');
+      statusEl.textContent = 'Coach is reading your human reasoning...';
+
+      let grade = null;
+      try {
+        grade = await gradeCheckpointWithGemini(cp, studentAnswer);
+      } catch {
+        grade = gradeCheckpointHeuristic(cp, studentAnswer);
+      }
+
+      cp.graded = true;
+      cp.matchPercent = Math.max(0, Math.min(100, Math.round(Number(grade.matchPercent) || 0)));
+      cp.passed = cp.matchPercent >= 50;
+      cp.coachFeedback = grade.coachFeedback || '';
+
+      renderWalkthroughAndWorkout();
+      updateCheckpointAccuracyToForm();
+      updateLiveGameLockGateUI();
+    }
+
+    async function gradeCheckpointWithGemini(cp, studentAnswer) {
+      const systemPrompt = `You are a supportive, fair Grandmaster Chess Coach grading a ~1530 student's plain-English explanation of why their move was a mistake and what to do instead.
+Do NOT expect engine notation or exact move sequences. Judge purely on HUMAN CHESS LOGIC.
+If the student grasps even 50% of the core human idea (e.g., spotting the undefended piece, the threat, the bad trade, king weakness, or right general plan), give matchPercent >= 50.
+Return JSON: { matchPercent (0-100), coachFeedback (1-2 warm sentences in plain English) }.`;
+
+      const userPrompt = `Move played: ${cp.userMove} (${cp.severity})
+Better move: ${cp.bestMove}
+Core human reason: ${cp.coreHumanReason}
+Why it failed: ${cp.whyItFailed}
+Better approach: ${cp.betterApproach}
+Student's written explanation: "${studentAnswer}"`;
+
+      const schema = {
+        type: 'OBJECT',
+        properties: {
+          matchPercent: { type: 'INTEGER' },
+          coachFeedback: { type: 'STRING' }
+        },
+        required: ['matchPercent', 'coachFeedback']
+      };
+      return await callGeminiJSON(systemPrompt, userPrompt, schema);
+    }
+
+    function gradeCheckpointHeuristic(cp, studentAnswer) {
+      const refText = `${cp.coreHumanReason} ${cp.whyItFailed} ${cp.betterApproach} ${cp.bestMove} ${cp.mistake}`.toLowerCase();
+      const stop = new Set(['the','and','was','that','this','for','with','your','you','move','from','have','into','not','but','are','they','its','should','would','could','because','instead','good','bad']);
+      const refWords = Array.from(new Set(refText.replace(/[^a-z0-9\s]/g, ' ').split(/\s+/).filter(w => w.length > 3 && !stop.has(w))));
+      const ansLower = studentAnswer.toLowerCase();
+      const hits = refWords.filter(w => ansLower.includes(w)).length;
+      const ratio = refWords.length > 0 ? Math.min(100, Math.round((hits / Math.min(6, refWords.length)) * 100)) : 50;
+      const bonus = cp.bestMove && ansLower.includes(cp.bestMove.toLowerCase()) ? 35 : 0;
+      const pct = Math.min(100, ratio + bonus);
+      return {
+        matchPercent: pct,
+        coachFeedback: pct >= 50
+          ? 'Nice human understanding — you spotted the core idea behind the position.'
+          : 'Well tried! Compare your thought with the key idea below and we will revisit this exact diagram in your Missed Problems drill.'
+      };
+    }
+
+    function answerThinkingMcq(qId, optionIdx) {
+      const q = liveAnalysisState.thinkingWorkout.find(x => x.id === qId);
+      if (!q || q.selectedIndex !== null) return;
+      q.selectedIndex = optionIdx;
+      renderWalkthroughAndWorkout();
+      updateLiveGameLockGateUI();
+      updateLiveScorePreview();
+    }
+
+    // =========================================================================
+    // 13. 0-100 TRAINING SESSION SCORE ENGINE
+    // =========================================================================
+    function calculateSessionScore({ materialSource, sessionType, sessionCategory, activeMinutes, pausedMinutes, accuracyPct, streak, analysisComplete = false }) {
+      const active = Math.max(0, Number(activeMinutes) || 0);
+      const paused = Math.max(0, Number(pausedMinutes) || 0);
+      const netTime = Math.max(0, active - paused);
+
+      const useFixedAcc = sessionCategory !== 'Live Game + Analysis' &&
+        (FIXED_ACCURACY_CATEGORIES.includes(sessionCategory) || sessionType === 'Knowledge-based');
+      const effectiveAcc = useFixedAcc
+        ? 50
+        : (accuracyPct !== '' && accuracyPct !== null && !isNaN(Number(accuracyPct)) ? Number(accuracyPct) : 50);
+
+      let materialPts = 0;
+      let materialLabel = 'Material';
+      if (sessionCategory === 'Live Game + Analysis') {
+        materialLabel = 'Analysis';
+        materialPts = analysisComplete ? 20 : 0;
+      } else if (materialSource === 'Curriculum Book') {
+        materialPts = 20;
+      } else if (materialSource === 'Chess App') {
+        materialPts = Math.round(10 * (Math.min(100, Math.max(0, effectiveAcc)) / 100));
+      } else if (materialSource === 'Chess Videos') {
+        materialPts = sessionType === 'Knowledge-based' ? 10 : 0;
+      }
+
+      const accuracyPts = Math.round(30 * (Math.min(100, Math.max(0, effectiveAcc)) / 100));
+      const timePts = netTime >= 45 ? 30 : Math.round(30 * (netTime / 45));
+      const streakPts = Math.min(20, Math.max(0, streak) * 2);
+      const pausePenalty = paused > 0 ? -Math.min(60, Math.max(1, Math.round(paused))) : 0;
+
+      const total = Math.max(0, Math.min(100, materialPts + accuracyPts + timePts + streakPts + pausePenalty));
+      const breakdown = `${materialLabel} +${materialPts} | Acc +${accuracyPts} | Time +${timePts} | Streak +${streakPts}${pausePenalty < 0 ? ` | Paused ${pausePenalty}` : ''}`;
+
+      return { total, breakdown, netTime: Math.round(netTime * 10) / 10, effectiveAcc };
+    }
+
+    function updateLiveScorePreview() {
+      const cat = document.getElementById('sessionCategory').value;
+      const materialSource = document.getElementById('materialSource').value;
+      const activeMinutes = Number(document.getElementById('activeMinutes').value) || 0;
+      const pausedMinutes = Number(document.getElementById('pausedMinutes').value) || 0;
+      const correctVal = document.getElementById('correctProblems').value;
+      const totalVal = document.getElementById('totalProblems').value;
+
+      let accPct = '';
+      if (totalVal !== '' && Number(totalVal) > 0 && correctVal !== '') {
+        accPct = Math.round((Math.min(Number(correctVal), Number(totalVal)) / Number(totalVal)) * 1000) / 10;
+      }
+
+      const { streak } = computeStreakAndShields();
+      const scoreObj = calculateSessionScore({
+        materialSource,
+        sessionType: currentSessionType,
+        sessionCategory: cat,
+        activeMinutes,
+        pausedMinutes,
+        accuracyPct: accPct,
+        streak: Math.max(1, streak),
+        analysisComplete: isLiveGameAnalysisComplete() || Boolean(editingEntryId)
+      });
+
+      const pill = document.getElementById('liveScorePill');
+      pill.textContent = `${scoreObj.total} / 100`;
+      pill.className = scoreObj.total >= 80
+        ? 'px-3 py-1.5 rounded-xl bg-emerald-700 text-white text-sm font-extrabold tabular-nums'
+        : scoreObj.total >= 55
+          ? 'px-3 py-1.5 rounded-xl bg-navy-800 text-gold-400 text-sm font-extrabold tabular-nums'
+          : 'px-3 py-1.5 rounded-xl bg-rose-700 text-white text-sm font-extrabold tabular-nums';
+
+      document.getElementById('liveScoreBreakdown').textContent = scoreObj.breakdown;
+    }
+
+    // =========================================================================
+    // 14. FORM SUBMISSION, SAME-DAY EDIT & DELETE + GOOGLE SHEETS SYNC
+    // =========================================================================
+    function formatKeyMistakesSummary(cps) {
+      if (!Array.isArray(cps) || cps.length === 0) return '';
+      return cps.map(m => `[${m.category} | ${m.level}] ${m.mistake} (${m.moveNumber})`).join(' ; ');
+    }
+
+    async function handleFormSubmit(e) {
+      e.preventDefault();
+
+      const date = document.getElementById('logDate').value || getTodayISO();
+      const sessionCategory = document.getElementById('sessionCategory').value;
+      const isLiveAnalysis = sessionCategory === 'Live Game + Analysis';
+      const materialSource = isLiveAnalysis ? 'Complete Game Analysis' : document.getElementById('materialSource').value;
+      const bookMaterial = isLiveAnalysis
+        ? (liveAnalysisState.gameMeta
+            ? `${liveAnalysisState.gameMeta.id === 'OTB' ? 'OTB' : 'Lichess'} vs ${liveAnalysisState.gameMeta.opponent} (${liveAnalysisState.gameMeta.openingName})`
+            : document.getElementById('bookMaterial').value.trim())
+        : document.getElementById('bookMaterial').value.trim();
+      const focusLevel = Number(document.getElementById('focusLevel').value) || 90;
+      const activeMinutes = Number(document.getElementById('activeMinutes').value) || 0;
+      const pausedMinutes = Number(document.getElementById('pausedMinutes').value) || 0;
+      const currentPage = isLiveAnalysis ? '' : document.getElementById('currentPage').value;
+      const totalPages = isLiveAnalysis ? '' : document.getElementById('totalPages').value;
+      const correctProblems = document.getElementById('correctProblems').value;
+      const totalProblems = document.getElementById('totalProblems').value;
+      const notes = document.getElementById('sessionNotes').value.trim();
+
+      // Enforce Live Game + Analysis gate before logging (unless editing an already logged entry)
+      if (isLiveAnalysis && !editingEntryId && !isLiveGameAnalysisComplete()) {
+        showFormStatus('Complete your Lichess pre-analysis, all Critical Checkpoints, and all Thinking-Process MCQs before logging a Live Game + Analysis session.', true);
+        return;
+      }
+
+      // Mandatory missed problem validation for Practice/Both workbook sessions
+      const missedWrapper = document.getElementById('missedInputsWrapper');
+      const newlyMissedWorkbooks = [];
+      if (!missedWrapper.classList.contains('hidden')) {
+        const rows = missedWrapper.querySelectorAll('.missed-row');
+        for (const row of rows) {
+          const pPage = row.querySelector('.missed-page').value.trim();
+          const pNum = row.querySelector('.missed-prob').value.trim();
+          if (!pNum) {
+            showFormStatus('Please fill in every missed Problem No. before submitting.', true);
+            row.querySelector('.missed-prob').focus();
+            return;
+          }
+          newlyMissedWorkbooks.push({ page: pPage || currentPage || '—', problemNo: pNum });
+        }
+      }
+
+      let bookProgressPct = '';
+      if (Number(currentPage) > 0 && Number(totalPages) > 0) {
+        bookProgressPct = Math.min(100, Math.round((Number(currentPage) / Number(totalPages)) * 1000) / 10);
+      }
+
+      let accuracyPct = '';
+      if (totalProblems !== '' && Number(totalProblems) > 0 && correctProblems !== '') {
+        accuracyPct = Math.round((Math.min(Number(correctProblems), Number(totalProblems)) / Number(totalProblems)) * 1000) / 10;
+      } else if (isFixedAccuracyActive()) {
+        accuracyPct = 50;
+      }
+
+      if (bookMaterial && !materialHistory.includes(bookMaterial)) {
+        materialHistory.unshift(bookMaterial);
+        if (materialHistory.length > 40) materialHistory.pop();
+        saveMaterials();
+        renderMaterialDatalist();
+      }
+
+      // 1) Save missed workbook puzzles to spaced-repetition DB
+      if (newlyMissedWorkbooks.length > 0 && !editingEntryId) {
+        newlyMissedWorkbooks.forEach(item => {
+          missedProblemsDB.push({
+            id: generateId('mp'),
+            type: 'workbook',
+            material: bookMaterial || sessionCategory,
+            page: item.page,
+            problemNo: item.problemNo,
+            masteredDates: [],
+            createdAt: date
+          });
+        });
+        saveMissedDB();
+      }
+
+      // 2) Save MISSED Critical Checkpoints (<50% match) from Live Game + Analysis into spaced-repetition DB with Pure Diagram FEN!
+      let savedGoldenRule = '';
+      if (sessionCategory === 'Live Game + Analysis' && !editingEntryId) {
+        liveAnalysisState.checkpoints.forEach(cp => {
+          if (!cp.passed) {
+            missedProblemsDB.push({
+              id: generateId('gmp'),
+              type: 'game',
+              material: bookMaterial || `Game vs ${liveAnalysisState.gameMeta?.opponent || 'Opponent'}`,
+              moveNumber: cp.moveNumber,
+              userMove: cp.userMove,
+              bestMove: cp.bestMove,
+              fen: cp.fen,
+              userColor: cp.userColor,
+              lastMove: cp.lastMove,
+              question: `Why was ${cp.userMove} a ${cp.severity.toLowerCase()}, and what move or plan works instead?`,
+              whyItFailed: cp.whyItFailed,
+              betterApproach: cp.betterApproach,
+              howToThinkNextTime: cp.howToThinkNextTime,
+              masteredDates: [],
+              createdAt: date
+            });
+          }
+        });
+        saveMissedDB();
+
+        // Save rolling 5 plain-English Golden Rules
+        if (liveAnalysisState.newGoldenRule) {
+          savedGoldenRule = liveAnalysisState.newGoldenRule;
+          goldenRulesDB.push({ id: generateId('gr'), text: savedGoldenRule, date });
+          if (goldenRulesDB.length > 5) goldenRulesDB = goldenRulesDB.slice(-5);
+          saveGoldenRules();
+        }
+      }
+
+      // 3) Update 3-Date Mastery if this was a Missed Problems Drill
+      if (sessionCategory === 'Missed Problems' && currentDrillSelection.length > 0 && !editingEntryId) {
+        currentDrillSelection.forEach(sel => {
+          if (sel.status === 'correct') {
+            const dbItem = missedProblemsDB.find(p => p.id === sel.id);
+            if (dbItem) {
+              if (!Array.isArray(dbItem.masteredDates)) dbItem.masteredDates = [];
+              if (!dbItem.masteredDates.includes(date)) dbItem.masteredDates.push(date);
+            }
+          }
+        });
+        missedProblemsDB = missedProblemsDB.filter(p => (p.masteredDates || []).length < 3);
+        saveMissedDB();
+      }
+
+      const isEdit = Boolean(editingEntryId);
+      const entryId = isEdit ? editingEntryId : generateId('entry');
+      const { streak, shields } = computeStreakAndShields();
+      const effectiveStreak = entries.some(x => x.date === date) ? Math.max(1, streak) : streak + 1;
+
+      const scoreObj = calculateSessionScore({
+        materialSource,
+        sessionType: currentSessionType,
+        sessionCategory,
+        activeMinutes,
+        pausedMinutes,
+        accuracyPct,
+        streak: effectiveStreak,
+        analysisComplete: isLiveAnalysis ? (isLiveGameAnalysisComplete() || isEdit) : false
+      });
+
+      const entryObj = {
+        entryId,
+        timestamp: new Date().toISOString(),
+        date,
+        sessionCategory,
+        sessionType: currentSessionType,
+        materialSource,
+        bookMaterial,
+        activeMinutes,
+        pausedMinutes,
+        netMinutes: scoreObj.netTime,
+        focusLevel,
+        currentPage,
+        totalPages,
+        bookProgressPct,
+        correctProblems,
+        totalProblems,
+        accuracyPct,
+        streak: effectiveStreak,
+        restShields: shields,
+        sessionScore: scoreObj.total,
+        scoreBreakdown: scoreObj.breakdown,
+        gameResult: sessionCategory === 'Live Game + Analysis' ? currentGameResult : '',
+        keyMistakes: sessionCategory === 'Live Game + Analysis' ? formatKeyMistakesSummary(liveAnalysisState.checkpoints) : '',
+        diagnosedMistakes: sessionCategory === 'Live Game + Analysis' ? liveAnalysisState.checkpoints : [],
+        goldenRule: savedGoldenRule,
+        lichessRapidRating: lichessStats.rating || '',
+        lichessTotalGames: lichessStats.games || '',
+        notes,
+        synced: false
+      };
+
+      if (isEdit) {
+        const idx = entries.findIndex(x => x.entryId === entryId);
+        if (idx !== -1) entries[idx] = entryObj;
+        cancelEditMode(false);
+      } else {
+        entries.unshift(entryObj);
+      }
+
+      saveEntries();
+      updateStreakAndShieldsUI();
+      updateGoalBarUI();
+      renderEntries();
+      resetFormFields();
+      if (sessionCategory === 'Live Game + Analysis') {
+        resetLiveAnalysisState();
+        renderGoldenRulesChecklist();
+      }
+
+      if (config.sheetUrl) {
+        showFormStatus(isEdit ? 'Updating Google Sheet...' : 'Syncing to Google Sheet...', false);
+        const ok = await postToSheet(config.sheetUrl, { action: isEdit ? 'update' : 'create', ...entryObj });
+        if (ok) {
+          const target = entries.find(x => x.entryId === entryId);
+          if (target) { target.synced = true; saveEntries(); }
+          showFormStatus(isEdit ? 'Entry updated in Google Sheet ✓' : 'Logged & synced to Google Sheet ✓', false);
+        } else {
+          showFormStatus('Saved locally (Google Sheet sync pending).', true);
+        }
+        updateSheetStatusUI();
+        renderEntries();
+      } else {
+        showFormStatus(isEdit ? 'Entry updated locally ✓' : 'Session logged locally ✓ (Paste Web App URL in Configure to auto-sync)', false);
+        updateSheetStatusUI();
+      }
+    }
+
+    function resetFormFields() {
+      document.getElementById('bookMaterial').value = '';
+      document.getElementById('activeMinutes').value = '';
+      document.getElementById('pausedMinutes').value = '0';
+      document.getElementById('currentPage').value = '';
+      document.getElementById('totalPages').value = '';
+      document.getElementById('correctProblems').value = '';
+      document.getElementById('totalProblems').value = '';
+      document.getElementById('sessionNotes').value = '';
+      document.getElementById('gutCheckInput').value = '';
+      currentGameResult = '';
+      setGameResult('');
+      updateBookProgress();
+      updateAccuracyUI();
+      updateLiveScorePreview();
+      if (document.getElementById('sessionCategory').value === 'Missed Problems') {
+        loadMissedProblemsDrill();
+      }
+    }
+
+    function editEntry(entryId) {
+      const e = entries.find(x => x.entryId === entryId);
+      if (!e) return;
+      editingEntryId = entryId;
+      document.getElementById('formTitle').textContent = 'Edit Today\'s Session';
+      document.getElementById('submitBtn').textContent = '✓ Update Session';
+      document.getElementById('cancelEditBtn').classList.remove('hidden');
+
+      document.getElementById('logDate').value = e.date;
+      document.getElementById('sessionCategory').value = e.sessionCategory;
+      setSessionType(e.sessionType);
+      document.getElementById('materialSource').value = e.materialSource || 'Curriculum Book';
+      document.getElementById('bookMaterial').value = e.bookMaterial || '';
+      document.getElementById('focusLevel').value = e.focusLevel || 90;
+      document.getElementById('activeMinutes').value = e.activeMinutes ?? '';
+      document.getElementById('pausedMinutes').value = e.pausedMinutes ?? 0;
+      document.getElementById('currentPage').value = e.currentPage ?? '';
+      document.getElementById('totalPages').value = e.totalPages ?? '';
+      document.getElementById('correctProblems').value = e.correctProblems ?? '';
+      document.getElementById('totalProblems').value = e.totalProblems ?? '';
+      document.getElementById('sessionNotes').value = e.notes || '';
+
+      onSessionCategoryChange();
+      if (e.gameResult) setGameResult(e.gameResult);
+      updateBookProgress();
+      updateAccuracyUI();
+      updateLiveScorePreview();
+      window.scrollTo({ top: 380, behavior: 'smooth' });
+    }
+
+    function cancelEditMode(clearFields = true) {
+      editingEntryId = null;
+      document.getElementById('formTitle').textContent = '2. Log Session Details';
+      document.getElementById('submitBtn').textContent = '+ Log Session';
+      document.getElementById('cancelEditBtn').classList.add('hidden');
+      if (clearFields) resetFormFields();
+    }
+
+    function requestDeleteEntry(entryId) { confirmDeleteId = entryId; renderEntries(); }
+    function cancelDeleteEntry() { confirmDeleteId = null; renderEntries(); }
+
+    async function confirmDeleteEntry(entryId) {
+      confirmDeleteId = null;
+      if (editingEntryId === entryId) cancelEditMode();
+
+      entries = entries.filter(e => e.entryId !== entryId);
+      saveEntries();
+      updateStreakAndShieldsUI();
+      updateGoalBarUI();
+      updateLiveScorePreview();
+      updateSheetStatusUI();
+      renderEntries();
+
+      if (config.sheetUrl) {
+        const ok = await postToSheet(config.sheetUrl, { action: 'delete', entryId });
+        showFormStatus(ok ? 'Entry deleted from Google Sheet ✓' : 'Deleted locally (Sheet delete sync failed).', !ok);
+      } else {
+        showFormStatus('Entry deleted locally.', false);
+      }
+    }
+
+    async function postToSheet(url, payload) {
+      try {
+        await fetch(url, {
+          method: 'POST',
+          mode: 'no-cors',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify(payload)
+        });
+        return true;
+      } catch {
+        return false;
+      }
+    }
+
+    async function syncPendingEntries() {
+      if (!config.sheetUrl) return;
+      const pending = entries.filter(e => !e.synced);
+      let count = 0;
+      for (const e of pending) {
+        if (await postToSheet(config.sheetUrl, { action: 'create', ...e })) {
+          e.synced = true;
+          count++;
+        }
+      }
+      saveEntries();
+      updateSheetStatusUI();
+      renderEntries();
+      showFormStatus(`Synced ${count} pending entr${count === 1 ? 'y' : 'ies'} to Google Sheet ✓`, false);
+    }
+
+    function showFormStatus(msg, isError = false) {
+      const el = document.getElementById('formStatus');
+      el.textContent = msg;
+      el.className = isError ? 'text-xs font-semibold text-rose-600 min-h-[16px]' : 'text-xs font-semibold text-emerald-700 min-h-[16px]';
+      setTimeout(() => { if (el.textContent === msg) el.textContent = ''; }, 5000);
+    }
+
+    // =========================================================================
+    // 15. RENDER TODAY'S SESSION LOG & COPY FOR COACH
+    // =========================================================================
+    function toggleScoreBreakdown(entryId) {
+      if (expandedScoreIds.has(entryId)) expandedScoreIds.delete(entryId);
+      else expandedScoreIds.add(entryId);
+      renderEntries();
+    }
+
+    function renderEntries() {
+      const list = document.getElementById('entriesList');
+      const today = getTodayISO();
+      const todayEntries = entries.filter(e => e.date === today);
+
+      if (todayEntries.length === 0) {
+        list.innerHTML = `<div class="text-xs text-slate-400 text-center py-6 bg-slate-50 rounded-xl border border-dashed border-slate-200">No sessions logged for today (${today}) yet. Pick your category above and start the timer!</div>`;
+        return;
+      }
+
+      list.innerHTML = todayEntries.map(e => {
+        const borderColor = CATEGORY_BORDER_COLORS[e.sessionCategory] || '#1a2a44';
+        const isExpanded = expandedScoreIds.has(e.entryId);
+        const isConfirmingDel = confirmDeleteId === e.entryId;
+        const scoreColor = e.sessionScore >= 80
+          ? 'bg-emerald-100 text-emerald-800 border-emerald-200'
+          : e.sessionScore >= 55
+            ? 'bg-gold-100 text-navy-800 border-gold-400/50'
+            : 'bg-rose-100 text-rose-800 border-rose-200';
+
+        return `
+          <div class="entry-card bg-slate-50/70 rounded-xl p-3.5 border border-slate-200" style="border-left-color: ${borderColor};">
+            <div class="flex flex-wrap items-start justify-between gap-2">
+              <div>
+                <div class="flex flex-wrap items-center gap-1.5">
+                  <span class="text-xs font-extrabold text-navy-800">${escapeHtml(e.sessionCategory)}</span>
+                  <span class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-white border border-slate-200 text-slate-600">${escapeHtml(e.sessionType)}</span>
+                  ${e.gameResult ? `<span class="text-[10px] font-bold px-2 py-0.5 rounded-full ${e.gameResult === 'Win' ? 'bg-emerald-100 text-emerald-800' : e.gameResult === 'Loss' ? 'bg-rose-100 text-rose-800' : 'bg-slate-200 text-slate-700'}">${escapeHtml(e.gameResult)}</span>` : ''}
+                  ${e.synced ? `<span class="text-[10px] text-emerald-600 font-bold" title="Synced to Google Sheet">☁✓</span>` : ''}
+                </div>
+                ${e.bookMaterial ? `<div class="text-xs font-semibold text-slate-700 mt-1">${escapeHtml(e.bookMaterial)} <span class="text-[11px] font-normal text-slate-400">(${escapeHtml(e.materialSource)})</span></div>` : ''}
+              </div>
+
+              <div class="flex items-center gap-1.5">
+                <button type="button" onclick="toggleScoreBreakdown('${e.entryId}')" class="px-2.5 py-1 text-xs font-extrabold rounded-lg border ${scoreColor} transition">
+                  ${e.sessionScore}/100 ▾
+                </button>
+                <button type="button" onclick="editEntry('${e.entryId}')" class="px-2 py-1 text-[11px] font-bold text-navy-700 hover:bg-navy-100 rounded-lg transition">Edit</button>
+                ${isConfirmingDel ? `
+                  <button type="button" onclick="confirmDeleteEntry('${e.entryId}')" class="px-2 py-1 text-[11px] font-bold bg-rose-600 text-white rounded-lg">Confirm</button>
+                  <button type="button" onclick="cancelDeleteEntry()" class="px-2 py-1 text-[11px] font-semibold text-slate-600 hover:bg-slate-200 rounded-lg">No</button>
+                ` : `
+                  <button type="button" onclick="requestDeleteEntry('${e.entryId}')" class="px-2 py-1 text-[11px] font-bold text-rose-600 hover:bg-rose-50 rounded-lg transition">Delete</button>
+                `}
+              </div>
+            </div>
+
+            ${isExpanded ? `
+              <div class="mt-2 px-2.5 py-1.5 bg-white border border-slate-200 rounded-lg text-[11px] font-medium text-navy-800">
+                <strong>Score Breakdown:</strong> ${escapeHtml(e.scoreBreakdown)}
+              </div>
+            ` : ''}
+
+            <div class="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-slate-600 mt-2">
+              <span><strong>Active:</strong> ${e.activeMinutes}m</span>
+              ${Number(e.pausedMinutes) > 0 ? `<span class="text-rose-600"><strong>Paused:</strong> ${e.pausedMinutes}m</span>` : ''}
+              <span><strong>Focus:</strong> ${e.focusLevel}%</span>
+              ${e.accuracyPct !== '' ? `<span><strong>Accuracy:</strong> ${e.accuracyPct}%</span>` : ''}
+              ${e.bookProgressPct !== '' ? `<span><strong>Book:</strong> ${e.bookProgressPct}% (p.${e.currentPage}/${e.totalPages})</span>` : ''}
+            </div>
+
+            ${e.keyMistakes ? `<div class="mt-2 text-[11px] text-rose-800 bg-rose-50/70 border border-rose-100 rounded-lg px-2.5 py-1.5"><strong>Key Leaks:</strong> ${escapeHtml(e.keyMistakes)}</div>` : ''}
+            ${e.goldenRule ? `<div class="mt-1.5 text-[11px] text-emerald-900 bg-emerald-50 border border-emerald-200 rounded-lg px-2.5 py-1.5"><strong>Golden Rule:</strong> "${escapeHtml(e.goldenRule)}"</div>` : ''}
+            ${e.notes ? `<div class="mt-1.5 text-[11px] text-slate-600 italic">"${escapeHtml(e.notes)}"</div>` : ''}
+          </div>
+        `;
+      }).join('');
+    }
+
+    function renderMaterialDatalist() {
+      const dl = document.getElementById('materialHistoryList');
+      dl.innerHTML = materialHistory.map(m => `<option value="${escapeHtml(m)}"></option>`).join('');
+    }
+
+    function copyTodayForCoach() {
+      const today = getTodayISO();
+      const todayEntries = entries.filter(e => e.date === today);
+      if (todayEntries.length === 0) return;
+
+      const { streak, shields } = computeStreakAndShields();
+      let text = `📅 Chess Training Log — ${today}\n`;
+      text += `🔥 Streak: ${streak} days | 🛡️ Shields: ${shields} | ♟️ Lichess Rapid (${config.lichessUser}): ${lichessStats.rating || '—'}\n\n`;
+
+      todayEntries.slice().reverse().forEach((e, i) => {
+        text += `${i + 1}. [${e.sessionCategory} • ${e.sessionType}] ${e.bookMaterial || e.materialSource}\n`;
+        text += `   Time: ${e.activeMinutes}m active, ${e.pausedMinutes}m paused | Focus: ${e.focusLevel}% | Score: ${e.sessionScore}/100\n`;
+        if (e.accuracyPct !== '') text += `   Accuracy: ${e.accuracyPct}%\n`;
+        if (e.gameResult) text += `   Result: ${e.gameResult}\n`;
+        if (e.keyMistakes) text += `   Key Leaks: ${e.keyMistakes}\n`;
+        if (e.goldenRule) text += `   Golden Rule: ${e.goldenRule}\n`;
+        if (e.notes) text += `   Notes: ${e.notes}\n`;
+      });
+
+      if (copyTextFallback(text)) {
+        const st = document.getElementById('copyStatus');
+        st.textContent = 'Copied today\'s log! Paste directly into chat for Coach ✓';
+        st.classList.remove('hidden');
+        setTimeout(() => st.classList.add('hidden'), 2500);
+      }
+    }
+
+    // =========================================================================
+    // 16. INITIALIZATION
+    // =========================================================================
+    function init() {
+      loadAllState();
+      document.getElementById('logDate').value = getTodayISO();
+      populateConfigInputs();
+      renderMaterialDatalist();
+      showRandomQuote();
+      updateStreakAndShieldsUI();
+      updateTimerUI();
+      if (timerState.status === 'running' || timerState.status === 'paused') {
+        ensureTimerInterval();
+      }
+      updateGoalBarUI();
+      onSessionCategoryChange();
+      updateLiveScorePreview();
+      renderEntries();
+      fetchLichessStats();
+      if (config.sheetUrl) pullHistoryFromSheet();
+    }
+
+    if (document.readyState === 'loading') {
+      window.addEventListener('DOMContentLoaded', init);
+    } else {
+      init();
+    }
+  </script>
+</body>
+</html>
